@@ -20,6 +20,8 @@ class BeatCNN(nn.Module):
     convolutional features did not work: the network ignored them. Without ``rhythm`` the
     network sees exactly what the Kaggle dataset offers: the shape of one beat.
 
+    ``channels=2`` shows each beat next to the person's usual beat (``preprocess.context_windows``).
+
     ``shape_dropout`` hides the whole shape branch for that share of beats during training,
     so the timing branch has to learn something useful on its own.
 
@@ -28,18 +30,19 @@ class BeatCNN(nn.Module):
 
     def __init__(self, filters=32, kernel_size=5, dense_units=64, dropout=0.3,
                  beat_length=187, classes=len(CLASSES), rhythm=False,
-                 shape_dropout=0.0):
+                 shape_dropout=0.0, channels=1):
         super().__init__()
         self.settings = dict(filters=filters, kernel_size=kernel_size, dense_units=dense_units,
                              dropout=dropout, beat_length=beat_length, classes=classes,
-                             rhythm=rhythm, shape_dropout=shape_dropout)
+                             rhythm=rhythm, shape_dropout=shape_dropout,
+                             channels=channels)
 
         def block(c_in):
             return nn.Sequential(
                 nn.Conv1d(c_in, filters, kernel_size, padding=kernel_size // 2),
                 nn.BatchNorm1d(filters), nn.ReLU(), nn.MaxPool1d(2), nn.Dropout(dropout / 2))
 
-        self.features = nn.Sequential(block(1), block(filters), block(filters))
+        self.features = nn.Sequential(block(channels), block(filters), block(filters))
         self.head = nn.Sequential(
             nn.Linear(filters * (beat_length // 8), dense_units), nn.ReLU(), nn.Dropout(dropout))
         self.timing = nn.Sequential(nn.BatchNorm1d(4), nn.Linear(4, 16), nn.ReLU(),

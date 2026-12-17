@@ -94,6 +94,30 @@ def rhythm_features(r_peaks: np.ndarray, fs: int = FS) -> np.ndarray:
     return (np.clip(out, 0, 3) - 1).astype(np.float32)
 
 
+def context_windows(x: np.ndarray, r_peaks: np.ndarray, fs: int = FS) -> tuple[np.ndarray, np.ndarray]:
+    """Each beat next to the same person's usual beat, as two channels of 187 samples.
+
+    Channel 1 runs from 0.5 s before the R peak to 1 s after it, so the P wave is included.
+    Channel 2 is the median of about 100 neighbouring beats over the same window. Both are
+    scaled by this recording's typical beat height, so relative size is kept.
+    """
+    r = np.asarray(r_peaks, dtype=int)
+    before = fs // 2
+    kept = np.flatnonzero((r >= before) & (r + BEAT_LENGTH - before <= len(x)))
+    if len(kept) == 0:
+        return np.zeros((0, 2, BEAT_LENGTH), np.float32), kept
+    w = np.stack([x[p - before : p - before + BEAT_LENGTH] for p in r[kept]])
+    w = w - np.median(w, axis=1, keepdims=True)
+    core = w[:, before - 12 : before + 13]
+    height = max(float(np.median(core.max(1) - core.min(1))), 1e-6)
+    w = np.clip(w / height, -5, 5).astype(np.float32)
+    usual = np.empty_like(w)
+    for a in range(0, len(w), 25):  # one reference per 25 beats, from 50 beats either side
+        usual[a : a + 25] = np.median(w[max(0, a - 50) : a + 75], axis=0)
+    return np.stack([w, usual], axis=1), kept
+
+
 def to_model_input(beats: np.ndarray) -> np.ndarray:
-    """(beats, samples) -> (beats, channels=1, samples), the shape a 1D CNN expects."""
-    return np.asarray(beats, dtype=np.float32)[:, None, :]
+    """(beats, samples) -> (beats, channels, samples), the shape a 1D CNN expects."""
+    beats = np.asarray(beats, dtype=np.float32)
+    return beats if beats.ndim == 3 else beats[:, None, :]

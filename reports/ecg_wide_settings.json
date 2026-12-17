@@ -1,0 +1,122 @@
+[
+  {
+    "setting": "timing, one database",
+    "seed": 1,
+    "val_macro_f1": 0.4043865039844091,
+    "val_recall": {
+      "N": 0.889,
+      "S": 0.415,
+      "V": 0.824,
+      "F": 0.233,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "timing, one database",
+    "seed": 2,
+    "val_macro_f1": 0.38970572744796467,
+    "val_recall": {
+      "N": 0.844,
+      "S": 0.38,
+      "V": 0.818,
+      "F": 0.3,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "timing, two databases",
+    "seed": 1,
+    "val_macro_f1": 0.47722395208923973,
+    "val_recall": {
+      "N": 0.902,
+      "S": 0.722,
+      "V": 0.873,
+      "F": 0.333,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "timing, two databases",
+    "seed": 2,
+    "val_macro_f1": 0.4862889047089384,
+    "val_recall": {
+      "N": 0.918,
+      "S": 0.797,
+      "V": 0.739,
+      "F": 0.267,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "usual beat, one database",
+    "seed": 1,
+    "val_macro_f1": 0.4380213511089292,
+    "val_recall": {
+      "N": 0.946,
+      "S": 0.466,
+      "V": 0.847,
+      "F": 0.067,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "usual beat, one database",
+    "seed": 2,
+    "val_macro_f1": 0.4191724020324668,
+    "val_recall": {
+      "N": 0.939,
+      "S": 0.337,
+      "V": 0.866,
+      "F": 0.433,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "usual beat, two databases",
+    "seed": 1,
+    "val_macro_f1": 0.5239479964909888,
+    "val_recall": {
+      "N": 0.963,
+      "S": 0.624,
+      "V": 0.936,
+      "F": 0.433,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "usual beat, two databases",
+    "seed": 2,
+    "val_macro_f1": 0.5125761919870866,
+    "val_recall": {
+      "N": 0.968,
+      "S": 0.598,
+      "V": 0.933,
+      "F": 0.267,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "usual beat, two databases, softer weights",
+    "seed": 1,
+    "val_macro_f1": 0.5348149625839603,
+    "val_recall": {
+      "N": 0.981,
+      "S": 0.584,
+      "V": 0.908,
+      "F": 0.2,
+      "Q": 0.0
+    }
+  },
+  {
+    "setting": "usual beat, two databases, softer weights",
+    "seed": 2,
+    "val_macro_f1": 0.5329671841211739,
+    "val_recall": {
+      "N": 0.983,
+      "S": 0.595,
+      "V": 0.919,
+      "F": 0.1,
+      "Q": 0.0
+    }
+  }
+]

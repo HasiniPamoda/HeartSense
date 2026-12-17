@@ -11,10 +11,11 @@ NAMES = {
 }
 
 # MIT-BIH annotation symbols -> class. Same grouping as Kachuee et al. (2018), Table 1.
+# B (unspecified bundle branch block) and r (R-on-T ventricular beat) occur only in the extra databases.
 SYMBOL_TO_CLASS = {
-    **dict.fromkeys(["N", "L", "R", "e", "j"], "N"),
+    **dict.fromkeys(["N", "L", "R", "B", "e", "j"], "N"),
     **dict.fromkeys(["A", "a", "J", "S"], "S"),
-    **dict.fromkeys(["V", "E"], "V"),
+    **dict.fromkeys(["V", "E", "r"], "V"),
     "F": "F",
     **dict.fromkeys(["/", "f", "Q"], "Q"),
 }

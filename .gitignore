@@ -5,3 +5,5 @@ data/raw/*
 data/processed/*
 !data/**/.gitkeep
 models/**/last.ckpt
+models/mri_folds/
+models/wide_runs/

@@ -6,7 +6,18 @@ Every number below comes from the scripts in this project and is saved in `repor
 
 ## 1. Summary
 
-A small 1D convolutional network sorts single heartbeats from an ECG into five groups. Tested on random beats from the same people it was trained on, it is right 97.9% of the time. Tested on people it has never seen, that falls to 77.5%. Adding beat timing brings it to 81.3% and raises recall for early beats from the upper heart from 5% to 37%. The gap between the first figure and the others is the main finding: random-beat scores say little about new patients.
+HeartSense sorts single heartbeats from an ECG into five groups. The work went through two rounds.
+
+| Model | Tested on | Accuracy | Right when it flags a beat |
+|---|---|---:|---:|
+| First model | Random beats, same people as in training | 97.9% | 93% |
+| First model | 23 recordings of people it never saw | 77.2% | about half |
+| **Second model (in the app)** | The same 23 recordings | **93.9%** | **88%** |
+| **Second model (in the app)** | INCART: 75 recordings, another country and equipment | **96.7%** | **89%** |
+
+The last three rows are averages over five training runs. Always answering "normal" would score 81.7% and 87.4% on those two test sets.
+
+Two lessons stand out. Testing on random beats hides failure on new patients almost completely. And what fixed the failure was not a bigger network, but more patients and showing the model each beat beside the same person's usual beat.
 
 The optional second part outlines the left atrium in MRI scans with a small 3D U-Net. It reaches an average Dice score of 0.89 on four test scans.
 
@@ -19,6 +30,16 @@ Kachuee, Fazeli and Sarrafzadeh (2018) trained a deep network on single beats fr
 **Task.** Given one beat, predict its group: N (normal), S (supraventricular ectopic), V (ventricular ectopic), F (fusion) or Q (unknown or paced). Missing an abnormal beat is treated as worse than a false alarm, so recall on S, V and F matters more than overall accuracy.
 
 ## 3. Data
+
+Three public ECG databases are used, all from PhysioNet. Every downloaded file used here matched its published checksum.
+
+| Database | Recordings | Beats used | Role |
+|---|---:|---:|---|
+| MIT-BIH Arrhythmia | 48 | 109,405 | Training, validation, testing |
+| MIT-BIH Supraventricular Arrhythmia | 78 | 184,433 | Training (62) and validation (16), second model only |
+| St Petersburg INCART, lead II | 75 | 175,735 | Testing only, second model only |
+
+The rest of this section describes the main database.
 
 The MIT-BIH Arrhythmia Database holds 48 half-hour recordings from 47 people, with about 110,000 beats labelled by cardiologists (Moody and Mark, 2001). All 704 downloaded files matched PhysioNet's published checksums.
 
@@ -120,17 +141,17 @@ Without class weights the network never finds S or F beats. The two best rows sc
 
 Training loss keeps falling while validation loss does not. The network learns its 20 training recordings quickly, and more epochs would not help. More patients would.
 
-## 5. Results
+## 5. Results of the first model
 
 | Test | Beats | Accuracy | Macro precision | Macro recall | Macro-F1 |
 |---|---:|---:|---:|---:|---:|
 | Beat-wise (same people) | 21,889 | 0.979 | 0.871 | 0.931 | 0.898 |
 | Patient-wise, shape only | 51,894 | 0.775 | 0.454 | 0.527 | 0.477 |
-| **Patient-wise, with timing (used in the app)** | 51,894 | **0.813** | 0.509 | 0.643 | **0.548** |
+| Patient-wise, with timing | 51,894 | 0.813 | 0.509 | 0.643 | 0.548 |
 
 Always answering "normal" would score 81.7% accuracy on the patient-wise test beats while finding no abnormal beat at all. That is why accuracy alone is not a useful measure here.
 
-Per group, for the model in the app:
+Per group, for the model with timing:
 
 | Group | Precision | Recall | F1 | Test beats |
 |---|---:|---:|---:|---:|
@@ -141,6 +162,16 @@ Per group, for the model in the app:
 | Q | 0.569 | 0.974 | 0.718 | 3,885 |
 
 ![Confusion matrix](../reports/figures/confusion_patientwise_rhythm.png)
+
+**This run was lucky.** These scores are for one training run with the seed fixed in advance (42). Four more runs showed it to be the best of five:
+
+| Patient-wise, with timing | Average of 5 | Lowest | Highest |
+|---|---:|---:|---:|
+| Accuracy | 0.772 | 0.735 | 0.813 |
+| Macro-F1 | 0.539 | 0.523 | 0.548 |
+| Recall for S | 0.331 | 0.256 | 0.375 |
+
+The averages are the fair figures to quote. The second model is reported over five runs from the start.
 
 ### False negatives and false positives
 
@@ -157,24 +188,99 @@ False alarms are not spread evenly. Three of the 23 test recordings (214, 233 an
 
 When the model says it is at least 90% confident, its average stated confidence is 98%, but it is right 87% of the time. On the beat-wise test the same band is right 99.5% of the time, so overconfidence also stays hidden in a random split. Softmax confidence says how closely a beat matches the training data. It is not the probability that a person has a heart condition, and the app says so next to every result.
 
-## 6. The app
+Temperature scaling fitted on the validation patients was tried as a remedy. It barely helped: the average calibration error went from 0.123 to 0.117, and for seed 42 it got worse. It was not adopted.
 
-A FastAPI server loads the trained weights and analyses each recording when asked. Nothing on screen is precomputed. Continuous recordings use the timing model. Single beats in the Kaggle layout have no timing, so they use the shape-only patient-wise model.
+## 6. The second model
 
-The five samples are one-minute strips from test patients, picked by the cardiologists' labels and never by model performance. The app compares its answers with those labels openly. Agreement ranges from 73 of 73 beats (steady rhythm) to 13 of 72 (early beats from the upper heart).
+### 6.1 What changed
 
-Design choices: warm off-white pages with one dark element, the monitor; a typeface made for readability; coral used only for flagged beats, always with a letter or text beside it; no alarming wording; keyboard control of the strip.
+The errors above pointed at two causes: too few patients, and people whose normal beats look unusual.
 
-## 7. Limitations
+1. **A second training database.** It adds 62 recordings and roughly ten thousand S beats, the group the first model missed most.
+2. **The person's own usual beat as a reference.** The network gets two channels of 187 samples: the beat, from 0.5 s before to 1 s after the R peak, and the median of about 100 neighbouring beats from the same person. A wide beat is normal for someone whose beats are all wide.
 
-- **Few people.** 47 patients, recorded in Boston between 1975 and 1979, with one main lead. The patient-wise test covers 23 recordings, so a single person can move the scores noticeably.
-- **Rare groups are unreliable.** F has 387 test beats, nearly all from one patient. Its precision of 3% means an F answer should be ignored.
-- **S detection is weak**, and weaker on short uploads, where there is no long baseline to show that the whole strip is fast.
-- **One beat at a time.** The model cannot recognise atrial fibrillation, heart attack or any pattern longer than a few beats.
-- **One final seed.** The test scores come from a single training run. Validation runs with different seeds varied by up to 0.08 in macro-F1.
+The architecture is otherwise the one in section 4.3, timing branch included, with 58,781 weights. The single-beat input of the first model is kept for uploads in the Kaggle layout, which carry no neighbours.
+
+### 6.2 Choosing the setting
+
+Five settings, two seeds each, scored on validation patients from both databases:
+
+| Input | Databases | Weight power | Macro-F1, two seeds | Recall N / S / V |
+|---|---|---:|---|---|
+| Single beat + timing | one | 1 | 0.404, 0.390 | 0.87 / 0.40 / 0.82 |
+| Single beat + timing | two | 1 | 0.477, 0.486 | 0.91 / 0.76 / 0.81 |
+| With usual beat | one | 1 | 0.438, 0.419 | 0.94 / 0.40 / 0.86 |
+| With usual beat | two | 1 | 0.524, 0.513 | 0.97 / 0.61 / 0.93 |
+| **With usual beat** | **two** | **0.5** | **0.535, 0.533** | **0.98 / 0.59 / 0.91** |
+
+These scores are lower than those in section 4.5 because the validation patients are different and include a handful of Q beats that no model finds. Each change helps alone, and they add up.
+
+### 6.3 Results
+
+INCART was opened once, after the setting was frozen. Averages of five runs, range in brackets:
+
+| | MIT-BIH test patients | INCART |
+|---|---|---|
+| Beats | 51,879 | 175,735 |
+| Accuracy | 0.939 (0.936-0.943) | 0.967 (0.962-0.972) |
+| Macro-F1 | 0.637 (0.627-0.652) | 0.512 (0.497-0.519) |
+| Abnormal beats flagged (sensitivity) | 0.829 (0.803-0.866) | 0.943 (0.939-0.945) |
+| Normal beats left alone (specificity) | 0.973 (0.961-0.982) | 0.983 (0.977-0.987) |
+| Flags that are right | 0.877 (0.833-0.911) | 0.890 (0.857-0.912) |
+| Recall N | 0.973 | 0.983 |
+| Recall S | 0.296 (0.195-0.451) | 0.935 (0.907-0.968) |
+| Recall V | 0.941 (0.917-0.955) | 0.853 (0.830-0.903) |
+| Recall F | 0.019 (0.000-0.049) | 0.227 (0.146-0.283) |
+| Recall Q | 0.951 (0.923-0.966) | 0 (only 6 beats) |
+| Calibration error | 0.029 | 0.007 |
+
+Macro-F1 on INCART counts the six-beat Q group as a full fifth of the score, which pulls it down.
+
+![Five runs](../reports/figures/five_runs.png)
+![MIT-BIH test](../reports/figures/confusion_wide_mitbih.png)
+![INCART](../reports/figures/confusion_wide_incart.png)
+
+**What improved.** False alarms on the MIT-BIH test fell from 7,620 to 940 for seed 42. The stated confidence is now close to the truth.
+
+**What did not.**
+
+- **S beats on the MIT-BIH test: about 30%, no better than before.** Recording 232 explains most of it. It holds 1,382 of the 1,782 S beats, and 78% of that person's beats are S. With the usual beat as reference, an early beat looks ordinary for them, and only 200 were found. Among the other patients the app's model finds 292 of 400 (73%). This is a real weakness of comparing people with themselves.
+- **Precision for S is about 37%.** Roughly two of three S answers are wrong.
+- **Fusion beats are almost never found.** The second database has only 23 of them.
+- **Slightly fewer abnormal beats are flagged on the MIT-BIH test** (83% against 86%), in exchange for far fewer false alarms.
+
+### 6.4 The whole chain
+
+All scores so far start from beat positions marked by cardiologists. The app must find beats itself. Scored end to end on the MIT-BIH test patients, with missed beats counted as errors:
+
+| Recording length | Accuracy | Macro-F1 | Sensitivity |
+|---|---:|---:|---:|
+| Marked positions, for comparison | 0.940 | 0.630 | 0.819 |
+| Half-hour recordings | 0.937 | 0.627 | 0.814 |
+| Five-minute pieces | 0.937 | 0.628 | 0.814 |
+| One-minute pieces | 0.936 | 0.623 | 0.810 |
+
+The beat finder missed 137 of 51,879 beats and invented 70, so it costs little. Short uploads cost little too.
+
+## 7. The app
+
+A FastAPI server loads the trained weights and analyses each recording when asked. Nothing on screen is precomputed. Continuous recordings use the second model (seed 42, fixed in advance, not the best of the five). Separate beats in the Kaggle layout use the shape-only model from section 5, which is much weaker.
+
+The five samples are one-minute strips from test patients, picked by the cardiologists' labels and never by model performance. The app compares its answers with those labels openly. Agreement is 73 of 73 beats (steady rhythm), 101 of 102 (extra beats), 69 of 70 (pacemaker), 70 of 109 (mixed shapes, mostly fusion beats) and 11 of 72 (early beats, from recording 232).
+
+Design choices: warm off-white pages with one dark element, the monitor; a typeface made for readability; coral used only for flagged beats, always with a letter or text beside it; no alarming wording; keyboard control of the strip. The monitor replays a recording that has already been analysed. It does not process a live signal.
+
+## 8. Limitations
+
+- **The MIT-BIH test patients were not fully untouched.** Early in development an unfinished model was scored on them to check the code, and the first model's errors on them motivated the second. All settings were still chosen on validation patients. INCART had no such exposure, which makes it the cleaner test.
+- **Fusion answers should be ignored**, and S answers treated as prompts to look rather than findings.
+- **People with mostly abnormal beats** may be misread, because abnormal becomes their reference.
+- **One beat and its neighbours.** The model cannot recognise atrial fibrillation, heart attack or other patterns that need a longer view.
+- **One lead at a time**, mostly similar to lead II. Other sensor positions are untested.
+- **Independence of people.** PhysioNet does not say whether anyone appears in both MIT-BIH databases. INCART is separate.
 - **No clinical validation** of any kind.
 
-## 8. Part 2: heart MRI segmentation
+## 9. Part 2: heart MRI segmentation
 
 **Data.** Task02_Heart has 20 labelled MRI scans and 10 without labels. All 20 label files were inspected: 320 x 320 pixels and 90 to 130 slices, voxels of 1.25 x 1.25 x 1.37 mm, with two label values, background and left atrium (69 to 146 ml). The file headers describe the slices as axial, but the pictures show sagittal (side) views. This does not affect training, as every scan is stored the same way.
 
@@ -192,7 +298,7 @@ Design choices: warm off-white pages with one dark element, the monitor; a typef
 | No augmentation | Small rotation, zoom, contrast, noise | Only 13 training scans |
 | Raw output | Largest connected region only | There is one left atrium |
 
-**Network and training.** A residual 3D U-Net with four levels (16 to 128 channels) and 1.2 million weights. Each step sees two 80 x 80 x 80 patches from one scan. Training ran for 200 epochs with AdamW on a two-core processor and took about half an hour. 13 scans were used for training, 3 to choose the best epoch (165, validation Dice 0.889) and 4 for testing. The test scans were scored once.
+**Network and training.** A residual 3D U-Net with four levels (16 to 128 channels) and 1.2 million weights. Each step sees two 80 x 80 x 80 patches from one scan. Training ran for 200 epochs with AdamW on a two-core processor and took about half an hour. 13 scans were used for training, 3 to choose the best epoch (165, validation Dice 0.889) and 4 for testing. The final model was scored once on the test scans. One of them, la_003, had earlier been used to check the code with a throwaway model.
 
 ![MRI training](../reports/figures/mri_training.png)
 
@@ -212,16 +318,18 @@ The errors go both ways. In la_010 and la_029 the model draws the atrium 14 to 1
 
 **Limits.** Four test scans from one hospital are too few for a firm estimate, and one scan moves the mean by several points. Working at 2 mm loses fine detail that the 1.25 mm scans contain. The app shows la_003, la_010 and la_029, which were picked before training; the weakest test scan, la_019, is not among them.
 
-## 9. Future improvements
+## 10. Future improvements
 
-1. Train on more patients, for example the St Petersburg INCART and MIT-BIH Supraventricular databases, then test on one of them left out entirely.
-2. Give the network several beats in a row instead of four summary numbers.
-3. Recalibrate confidence on held-out patients.
-4. Report averages per patient, with ranges over several seeds.
-5. Train the MRI model at full resolution on a GPU with cross-validation.
+1. Use several reference beats per person, or a reference from people in general, to handle patients like recording 232.
+2. Read longer stretches so that rhythm problems can be recognised.
+3. Add a database with many more fusion beats.
+4. Run the original Kaggle CSV files for a direct comparison with Kachuee et al.
+5. Train the MRI model at full resolution on a GPU.
 
 ## References
 
+- Goldberger AL et al. PhysioBank, PhysioToolkit, and PhysioNet. *Circulation* 101(23):e215-e220, 2000. Supraventricular database: https://physionet.org/content/svdb/1.0.0/ and INCART: https://physionet.org/content/incartdb/1.0.0/
+- Guo C, Pleiss G, Sun Y, Weinberger KQ. On Calibration of Modern Neural Networks. 2017. https://arxiv.org/abs/1706.04599
 - de Chazal P, O'Dwyer M, Reilly RB. Automatic classification of heartbeats using ECG morphology and heartbeat interval features. *IEEE Trans Biomed Eng* 51(7):1196-1206, 2004.
 - Kachuee M, Fazeli S, Sarrafzadeh M. ECG Heartbeat Classification: A Deep Transferable Representation. 2018. https://arxiv.org/abs/1805.00794
 - Moody GB, Mark RG. The impact of the MIT-BIH Arrhythmia Database. *IEEE Eng Med Biol* 20(3):45-50, 2001. https://physionet.org/content/mitdb/1.0.0/

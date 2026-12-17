@@ -9,6 +9,14 @@ A learning project that explores heartbeats and heart scans with machine learnin
 
 The full write-up, with method, results and limits, is in [docs/REPORT.md](docs/REPORT.md).
 
+| | Result on people the model never saw |
+|---|---|
+| ECG, MIT-BIH test patients | 93.9% accuracy, 88% of flags right (average of five runs) |
+| ECG, INCART (another country and equipment) | 96.7% accuracy, 89% of flags right (average of five runs) |
+| Heart MRI, four test scans | average Dice 0.89 |
+
+It still misses most fusion beats, and about two in three "early beat" answers are wrong. The report covers this in detail.
+
 ## Start the app
 
 You need Python 3.11 or newer. In a terminal, inside this folder:
@@ -33,13 +41,26 @@ No GPU is needed for Part 1.
 ```
 python -m heartsense.ecg.data                                  # cut 48 recordings into labelled beats
 python -m heartsense.ecg.eda                                   # exploratory figures
-python -m heartsense.ecg.train    --split patientwise --rhythm # the model used in the app
+python -m heartsense.ecg.train    --split patientwise --rhythm # first model, with beat timing
 python -m heartsense.ecg.evaluate --model patientwise_rhythm
 python -m heartsense.ecg.train    --split patientwise          # beat shape only
 python -m heartsense.ecg.evaluate --model patientwise
 python -m heartsense.ecg.train    --split beatwise             # random split, as Kaggle does it
 python -m heartsense.ecg.evaluate --model beatwise
 python -m heartsense.ecg.samples                               # sample recordings for the app
+```
+
+**The model in the app** is trained on two databases and tested on a third:
+
+1. Download the [supraventricular database](https://physionet.org/content/svdb/get-zip/1.0.0/) (52 MB) and unzip its `.dat`, `.hea` and `.atr` files into `data/raw/svdb`.
+2. Download [INCART](https://physionet.org/content/incartdb/get-zip/1.0.0/) (564 MB) and unzip the same kinds of files into `data/raw/incartdb`.
+3. Run:
+
+```
+python -m heartsense.ecg.wide compare      # choose settings on validation patients
+python -m heartsense.ecg.seeds             # five runs of the first model, for comparison
+python -m heartsense.ecg.wide final        # five runs, both tests, and the model for the app
+python -m heartsense.ecg.pipeline_test     # the app's whole chain, including its beat finder
 ```
 
 `python -m heartsense.ecg.compare` repeats the comparison of settings on the validation patients.
@@ -68,7 +89,8 @@ The upload panel offers an example of each. Files stay in memory on your compute
 ```
 configs/            settings for both parts, including which patients are in which split
 heartsense/ecg/     data, preprocess, rpeaks (beat finder), eda, model, train, evaluate,
-                    compare, predict, upload (reading people's files), samples
+                    compare, seeds, wide (the app's model), pipeline_test, predict,
+                    upload (reading people's files), samples
 heartsense/mri/     data, pipeline (transforms and U-Net), train, metrics, evaluate, render, api
 heartsense/web/     server and the pages in static/ (wording is all in static/text.js)
 models/             trained weights with the preprocessing settings they need
@@ -85,6 +107,7 @@ The brief suggested Streamlit unless something else was justified. The monitor s
 ## Data and credits
 
 - MIT-BIH Arrhythmia Database: Moody GB, Mark RG. *IEEE Eng Med Biol* 20(3):45-50, 2001. [PhysioNet](https://physionet.org/content/mitdb/1.0.0/), Open Data Commons Attribution License v1.0. Files in `samples/ecg` are excerpts, resampled to 125 Hz.
+- MIT-BIH Supraventricular Arrhythmia Database and St Petersburg INCART Database, via PhysioNet, Open Data Commons Attribution License v1.0.
 - Medical Segmentation Decathlon, Task02_Heart: [Simpson et al., 2019](https://arxiv.org/abs/1902.09063), data from King's College London, CC BY-SA 4.0. The scans in `samples/mri` are unchanged copies and keep that licence.
 - The MRI pipeline started from the [MONAI spleen tutorial](https://github.com/Project-MONAI/tutorials/blob/main/3d_segmentation/spleen_segmentation_3d.ipynb) (Apache 2.0).
 - Typeface: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License.

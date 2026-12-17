@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from heartsense.config import MODELS
 from heartsense.web.server import app
 
-pytestmark = pytest.mark.skipif(not (MODELS / "ecg_patientwise_rhythm" / "model.pt").exists(),
+pytestmark = pytest.mark.skipif(not (MODELS / "ecg_wide" / "model.pt").exists(),
                                 reason="train the ECG models first")
 client = TestClient(app)
 

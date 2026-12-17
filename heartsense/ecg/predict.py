@@ -8,7 +8,7 @@ from scipy.special import softmax
 
 from .labels import CLASSES
 from .model import load_model, predict_logits
-from .preprocess import FS, bandpass, cut_beats, rhythm_features
+from .preprocess import FS, bandpass, context_windows, cut_beats, rhythm_features
 from .rpeaks import detect_r_peaks
 from .upload import Recording, UploadError
 
@@ -35,6 +35,10 @@ class BeatClassifier:
             found = detect_r_peaks(signal)
             beats, kept = cut_beats(x, found)
             r_peaks, rhythm = found[kept], rhythm_features(found)[kept]
+            seen = beats
+            if self.info["preprocessing"].get("context") and len(kept):
+                pad = FS  # repeat the edge values so the first and last beats get a full window
+                seen = context_windows(np.pad(x, pad, mode="edge"), found + pad)[0][kept]
             if len(beats) < 3:
                 raise UploadError("We couldn't find clear heartbeats in this recording. Check that the column "
                                   "holds ECG values and that the sampling rate is right.")
@@ -43,7 +47,7 @@ class BeatClassifier:
                 raise UploadError(f"The beats come out at {rate:.0f} per minute, which isn't believable. "
                                   "The sampling rate is probably wrong. Check it and try again.")
 
-        prob = self.probabilities(beats, rhythm)
+        prob = self.probabilities(beats if rhythm is None else seen, rhythm)
         order = prob.argmax(1)
         out = []
         for i, (r, p, k) in enumerate(zip(r_peaks, prob, order)):

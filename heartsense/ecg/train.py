@@ -52,7 +52,8 @@ def fit(parts: dict, cfg: dict, rhythm: bool = False, verbose: bool = True):
     x, y, xv, yv = parts["train"]["x"], parts["train"]["y"], parts["val"]["x"], parts["val"]["y"]
     rv = parts["val"]["rhythm"] if rhythm else None
     rt = torch.from_numpy(parts["train"]["rhythm"]) if rhythm else None
-    model = BeatCNN(**cfg["model"], beat_length=cfg["data"]["beat_length"], rhythm=rhythm)
+    model = BeatCNN(**cfg["model"], beat_length=cfg["data"]["beat_length"], rhythm=rhythm,
+                    channels=x.shape[1] if x.ndim == 3 else 1)
     weights = class_weights(y, t["weight_power"])
     loss_fn = nn.CrossEntropyLoss(weight=weights)
     opt = torch.optim.AdamW(model.parameters(), lr=t["learning_rate"], weight_decay=t["weight_decay"])

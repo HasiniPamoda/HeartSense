@@ -38,7 +38,7 @@ bandpass      = true                 # chosen on validation patients, see docs/R
 weight_power  = 1.0
 
 [app]
-default_model    = "patientwise_rhythm"  # trained on one group of people, tested on another
+default_model    = "wide"                # trained on one group of people, tested on another
 unsure_below     = 0.60              # top probability under this is shown as "unsure"
 max_upload_mb    = 20
 max_minutes      = 30

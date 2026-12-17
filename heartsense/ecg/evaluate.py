@@ -54,6 +54,7 @@ def summarise(y: np.ndarray, prob: np.ndarray) -> dict:
 
 
 PLAIN = {"patientwise_rhythm": "people the model never saw", "patientwise": "people the model never saw, shape only",
+         "wide_mitbih": "new model, MIT-BIH test patients", "wide_incart": "new model, INCART (other country and devices)",
          "beatwise": "same people in training and test", "kaggle": "original Kaggle test file"}
 
 

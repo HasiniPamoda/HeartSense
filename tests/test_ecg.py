@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from heartsense.ecg.preprocess import cut_beats, normalise, resample, rhythm_features
+from heartsense.ecg.preprocess import context_windows, cut_beats, normalise, resample, rhythm_features
 from heartsense.ecg.rpeaks import detect_r_peaks, match_peaks
 from heartsense.ecg.upload import UploadError, read_upload
 
@@ -110,3 +110,20 @@ def test_kaggle_rows_with_labels():
 def test_bad_files_get_a_clear_message(raw, fs, words):
     with pytest.raises(UploadError, match=words):
         read_upload(raw, fs)
+
+
+def test_usual_beat_is_the_persons_own_median_beat():
+    x, peaks = fake_ecg(seconds=60)
+    odd = len(peaks) // 2
+    at = peaks[odd]
+    x[at - 3 : at + 30] += 0.8  # one beat unlike the others
+    w, kept = context_windows(x, peaks)
+    assert w.shape[1:] == (2, 187)
+    k = list(kept).index(odd)
+    gap = np.abs(w[:, 0] - w[:, 1]).mean(1)
+    assert gap.argmax() == k and gap[k] > 3 * np.median(gap)
+
+
+def test_turning_up_the_gain_changes_nothing():
+    x, peaks = fake_ecg()
+    assert np.allclose(context_windows(x, peaks)[0], context_windows(x * 7 + 3, peaks)[0], atol=1e-4)

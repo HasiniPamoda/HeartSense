@@ -91,7 +91,7 @@ def preview(rec: Recording) -> dict:
 def info():
     """Everything the pages need to explain themselves: classes, typical beats, test results."""
     typical = SAMPLES / "ecg" / "typical_beats.json"
-    names = ("patientwise_rhythm", "patientwise", "beatwise", "kaggle")
+    names = ("wide", "patientwise_rhythm", "patientwise", "beatwise", "kaggle")
     return {"classes": CLASSES, "names": NAMES, "disclaimer": DISCLAIMER,
             "typical": json.loads(typical.read_text()) if typical.exists() else {},
             "results": {n: r for n in names if (r := report(f"ecg_{n}"))},
