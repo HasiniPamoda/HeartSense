@@ -4,10 +4,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch import nn
 
 from .labels import CLASSES
+from .preprocess import to_model_input
 
 
 class BeatCNN(nn.Module):
@@ -52,6 +54,21 @@ class BeatCNN(nn.Module):
                 z = z * (torch.rand(len(z), 1, device=z.device) >= hide)
             z = torch.cat([z, self.timing(rhythm)], dim=1)
         return self.output(z)
+
+
+@torch.no_grad()
+def predict_logits(model: nn.Module, x: np.ndarray, rhythm: np.ndarray | None = None,
+                   batch: int = 4096) -> np.ndarray:
+    model.eval()
+    xt = torch.from_numpy(to_model_input(x))
+    rt = None
+    if model.settings["rhythm"]:
+        if rhythm is None:
+            raise ValueError("This model needs beat timing, which single cut-out beats do not have.")
+        rt = torch.from_numpy(np.asarray(rhythm, np.float32))
+    parts = [model(xt[i : i + batch], None if rt is None else rt[i : i + batch])
+             for i in range(0, len(xt), batch)]
+    return torch.cat(parts).numpy()
 
 
 def save_model(model: BeatCNN, folder: Path, preprocessing: dict) -> None:

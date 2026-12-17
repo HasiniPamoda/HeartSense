@@ -18,7 +18,8 @@ from sklearn.metrics import f1_score, recall_score
 
 from ..config import REPORTS, load_config
 from .data import make_split
-from .train import fit, predict_logits
+from .model import predict_logits
+from .train import fit
 
 
 GRID = [  # (rhythm, bandpass, weight_power, shape_dropout)

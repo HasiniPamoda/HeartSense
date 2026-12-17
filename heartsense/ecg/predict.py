@@ -7,10 +7,9 @@ import numpy as np
 from scipy.special import softmax
 
 from .labels import CLASSES
-from .model import load_model
+from .model import load_model, predict_logits
 from .preprocess import FS, bandpass, cut_beats, rhythm_features
 from .rpeaks import detect_r_peaks
-from .train import predict_logits
 from .upload import Recording, UploadError
 
 

@@ -20,7 +20,7 @@ from torch import nn
 from ..config import MODELS, load_config, set_seed, with_rhythm
 from .data import make_split
 from .labels import CLASSES
-from .model import BeatCNN, save_model
+from .model import BeatCNN, predict_logits, save_model
 from .preprocess import to_model_input
 
 
@@ -42,21 +42,6 @@ def augment(x: torch.Tensor, rng: torch.Generator) -> torch.Tensor:
     noise = torch.randn(x.shape, generator=rng) * 0.01
     scale = 1 + (torch.rand(x.shape[0], 1, 1, generator=rng) - 0.5) * 0.1
     return (x * scale + noise) * real
-
-
-@torch.no_grad()
-def predict_logits(model: nn.Module, x: np.ndarray, rhythm: np.ndarray | None = None,
-                   batch: int = 4096) -> np.ndarray:
-    model.eval()
-    xt = torch.from_numpy(to_model_input(x))
-    rt = None
-    if model.settings["rhythm"]:
-        if rhythm is None:
-            raise ValueError("This model needs beat timing, which single cut-out beats do not have.")
-        rt = torch.from_numpy(np.asarray(rhythm, np.float32))
-    parts = [model(xt[i : i + batch], None if rt is None else rt[i : i + batch])
-             for i in range(0, len(xt), batch)]
-    return torch.cat(parts).numpy()
 
 
 def fit(parts: dict, cfg: dict, rhythm: bool = False, verbose: bool = True):

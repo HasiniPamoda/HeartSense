@@ -75,6 +75,7 @@ models/             trained weights with the preprocessing settings they need
 reports/            test results as JSON, and figures
 samples/            recordings and scans shown in the app
 tests/              python -m pytest
+                    (python -m heartsense.web.check lists any library that will not load)
 ```
 
 ## Why not Streamlit?

@@ -18,9 +18,8 @@ from ..config import FIGURES, MODELS, REPORTS, ROOT, load_config, with_rhythm
 from ..style import CORAL, MUTED, TEAL, use_style
 from .data import RECORDS, find_mitbih, make_split, read_record
 from .labels import CLASSES, NAMES
-from .model import load_model
+from .model import load_model, predict_logits
 from .rpeaks import detect_r_peaks, match_peaks
-from .train import predict_logits
 
 
 def summarise(y: np.ndarray, prob: np.ndarray) -> dict:

@@ -173,13 +173,17 @@ try:  # Part 2 is optional: without MONAI installed the ECG app still runs.
     MRI_READY = True
 except ImportError as exc:
     MRI_READY = False
-    MRI_REASON = str(exc)
+    log.warning("The heart MRI part is switched off: %s", exc)
+    # Windows can refuse to load a library file; reinstalling packages would not help then.
+    MRI_REASON = ("Windows security settings blocked a library that the heart MRI part needs. The ECG pages still work."
+                  if "policy" in str(exc).lower() else
+                  "The heart MRI part needs a few extra packages. Install them with: "
+                  "pip install -r requirements-mri.txt")
 
     @app.get("/api/mri/scans")
     def mri_unavailable():
         return {"available": False, "scans": [],
-                "reason": "The heart MRI part needs a few extra packages. Install them with: "
-                          "pip install -r requirements-mri.txt"}
+                "reason": MRI_REASON}
 
 
 if FIGURES.exists():
