@@ -2,11 +2,13 @@
 
 > HeartSense is an educational and research application. Its predictions are not medical diagnoses and should not be used to make healthcare decisions.
 
-Every ECG number below comes from the scripts in this project and is saved in `reports/`. Part 2 has no results yet; section 8 says why.
+Every number below comes from the scripts in this project and is saved in `reports/`.
 
 ## 1. Summary
 
 A small 1D convolutional network sorts single heartbeats from an ECG into five groups. Tested on random beats from the same people it was trained on, it is right 97.9% of the time. Tested on people it has never seen, that falls to 77.5%. Adding beat timing brings it to 81.3% and raises recall for early beats from the upper heart from 5% to 37%. The gap between the first figure and the others is the main finding: random-beat scores say little about new patients.
+
+The optional second part outlines the left atrium in MRI scans with a small 3D U-Net. It reaches an average Dice score of 0.89 on four test scans.
 
 ## 2. Background and problem
 
@@ -174,8 +176,6 @@ Design choices: warm off-white pages with one dark element, the monitor; a typef
 
 ## 8. Part 2: heart MRI segmentation
 
-**Status: built but not yet trained, so there is no Dice score to report.** Training, resuming, scoring and the viewer were each run on two real scans to check that they work. That run is not a result and was discarded.
-
 **Data.** Task02_Heart has 20 labelled MRI scans and 10 without labels. All 20 label files were inspected: 320 x 320 pixels and 90 to 130 slices, voxels of 1.25 x 1.25 x 1.37 mm, with two label values, background and left atrium (69 to 146 ml). The file headers describe the slices as axial, but the pictures show sagittal (side) views. This does not affect training, as every scan is stored the same way.
 
 **Why U-Net?** Segmentation must say what something is and exactly where. The contracting half of a U-Net gathers context to recognise the atrium. The expanding half restores detail, and skip connections carry fine edges across. It also learns from few labelled scans (Ronneberger et al., 2015).
@@ -192,7 +192,25 @@ Design choices: warm off-white pages with one dark element, the monitor; a typef
 | No augmentation | Small rotation, zoom, contrast, noise | Only 13 training scans |
 | Raw output | Largest connected region only | There is one left atrium |
 
-**Evaluation plan.** 13 scans for training, 3 to choose the best epoch, 4 for testing. Scores are measured on the original scan grid: Dice, IoU, precision, recall, 95% Hausdorff distance, mean surface distance and volume.
+**Network and training.** A residual 3D U-Net with four levels (16 to 128 channels) and 1.2 million weights. Each step sees two 80 x 80 x 80 patches from one scan. Training ran for 200 epochs with AdamW on a two-core processor and took about half an hour. 13 scans were used for training, 3 to choose the best epoch (165, validation Dice 0.889) and 4 for testing. The test scans were scored once.
+
+![MRI training](../reports/figures/mri_training.png)
+
+**Results**, measured on the original scan grid:
+
+| Test scan | Dice | IoU | Precision | Recall | 95% Hausdorff | Mean surface distance | Model volume | Expert volume |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| la_003 | 0.940 | 0.886 | 0.927 | 0.953 | 2.2 mm | 0.8 mm | 99 ml | 96 ml |
+| la_010 | 0.893 | 0.807 | 0.827 | 0.972 | 3.7 mm | 1.5 mm | 95 ml | 81 ml |
+| la_019 | 0.828 | 0.707 | 0.942 | 0.739 | 9.3 mm | 2.7 mm | 91 ml | 116 ml |
+| la_029 | 0.900 | 0.818 | 0.845 | 0.963 | 3.1 mm | 1.2 mm | 80 ml | 70 ml |
+| **Mean** | **0.890** | **0.805** | **0.885** | **0.907** | **4.6 mm** | **1.6 mm** | | |
+
+![Test scans](../reports/figures/mri_test_scans.png)
+
+The errors go both ways. In la_010 and la_029 the model draws the atrium 14 to 18% too large; in la_019 it misses a quarter of it. The average volumes nearly match (91 ml against 91 ml), but only because these errors cancel out. The volume for a single scan can be off by about a fifth.
+
+**Limits.** Four test scans from one hospital are too few for a firm estimate, and one scan moves the mean by several points. Working at 2 mm loses fine detail that the 1.25 mm scans contain. The app shows la_003, la_010 and la_029, which were picked before training; the weakest test scan, la_019, is not among them.
 
 ## 9. Future improvements
 

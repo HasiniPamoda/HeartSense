@@ -1,0 +1,28 @@
+{
+  "profile": {
+    "spacing": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "patch": [
+      80,
+      80,
+      80
+    ],
+    "channels": [
+      16,
+      32,
+      64,
+      128
+    ],
+    "epochs": 200,
+    "patches_per_scan": 2,
+    "batch_scans": 1,
+    "validate_every": 5
+  },
+  "profile_name": "cpu",
+  "best_epoch": 165,
+  "val_dice": 0.8893904546782965,
+  "train_scans": 13
+}

@@ -46,8 +46,8 @@ def main() -> None:
         axes[0, col].set_title(f["id"], fontsize=10)
         axes[1, col].set_title(f"Dice {cases[-1]['dice']:.2f}", fontsize=10)
         if f["id"] in cfg["data"]["demo_scans"]:
-            shutil.copy(f["image"], demo / f"{f['id']}.nii.gz")
-            shutil.copy(f["label"], demo / f"{f['id']}_label.nii.gz")
+            shutil.copyfile(f["image"], demo / f"{f['id']}.nii.gz")
+            shutil.copyfile(f["label"], demo / f"{f['id']}_label.nii.gz")
     fig.suptitle("Test scans: model in red to yellow, expert outline in white", x=0.02, ha="left", fontweight="bold")
     fig.tight_layout()
     fig.savefig(FIGURES / "mri_test_scans.png")
