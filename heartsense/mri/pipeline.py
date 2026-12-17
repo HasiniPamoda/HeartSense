@@ -21,11 +21,12 @@ from monai.data import MetaTensor
 from monai.inferers import sliding_window_inference
 from monai.networks.nets import UNet
 from monai.transforms import (
-    Compose, EnsureChannelFirstd, EnsureTyped, KeepLargestConnectedComponent, LoadImage, LoadImaged,
+    Compose, EnsureChannelFirstd, EnsureTyped, LoadImage, LoadImaged,
     NormalizeIntensityd, Orientationd, RandAdjustContrastd, RandAffined, RandCropByPosNegLabeld,
     RandGaussianNoised, RandScaleIntensityd, ResampleToMatch, ScaleIntensityRangePercentilesd, Spacingd,
     SpatialPadd,
 )
+from scipy.ndimage import label
 
 
 def preprocess(spacing, keys=("image", "label")):
@@ -62,6 +63,17 @@ def build_unet(channels) -> UNet:
                 strides=(2,) * (len(channels) - 1), num_res_units=2, norm="INSTANCE", dropout=0.1)
 
 
+def largest_region(mask: np.ndarray) -> np.ndarray:
+    """Keep only the biggest connected blob. Voxels touching at a corner count as connected.
+
+    Done with SciPy because MONAI's own version needs scikit-image, an extra package.
+    """
+    regions, count = label(mask, structure=np.ones((3,) * mask.ndim))
+    if count < 2:
+        return mask
+    return regions == np.bincount(regions.ravel())[1:].argmax() + 1
+
+
 def choose_profile(cfg: dict, name: str | None = None) -> tuple[str, dict]:
     name = name or cfg["train"]["profile"]
     if name == "auto":
@@ -84,7 +96,6 @@ class AtriumSegmenter:
         self.pre = Compose(preprocess(self.profile["spacing"], keys=("image",)))
         self.load = LoadImage(ensure_channel_first=True)
         self.to_original = ResampleToMatch(mode="bilinear", padding_mode="zeros")
-        self.largest = KeepLargestConnectedComponent(applied_labels=[1])
 
     @torch.no_grad()
     def predict(self, image: str | Path) -> np.ndarray:
@@ -98,5 +109,5 @@ class AtriumSegmenter:
         prob = MetaTensor(torch.softmax(logits, dim=1)[0, 1:2].cpu(), affine=small.affine)
         # Both grids know where they sit in the scanner, so this lines them up in millimetres.
         prob = self.to_original(prob, self.load(str(image))).as_tensor()
-        keep = self.largest((prob > 0.5).float())
-        return (prob * (keep > 0)).squeeze(0).numpy().astype(np.float32)
+        prob = prob.squeeze(0).numpy().astype(np.float32)
+        return prob * largest_region(prob > 0.5)

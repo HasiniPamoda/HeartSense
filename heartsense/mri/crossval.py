@@ -42,15 +42,17 @@ def train_fold(files: list[dict], profile: dict, cfg: dict, checkpoint) -> torch
         print(f"  continuing at epoch {start}", flush=True)
     for epoch in range(start, profile["epochs"] + 1):
         model.train()
+        total = 0.0
         for batch in loader:
             opt.zero_grad()
             loss = loss_fn(model(batch["image"].to(device)), batch["label"].to(device))
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 12)
             opt.step()
+            total += loss.item()
         sched.step()
         if epoch % 10 == 0:
-            print(f"  epoch {epoch}, loss {loss.item():.3f}", flush=True)
+            print(f"  epoch {epoch}, average loss {total / len(loader):.3f}", flush=True)
             torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                         "epoch": epoch}, checkpoint)
     return model

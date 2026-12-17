@@ -1,21 +1,40 @@
 # HeartSense
 
-A learning project that explores heartbeats and heart scans with machine learning.
+Explore heartbeats and heart scans with machine learning.
 
-- **Part 1** sorts ECG heartbeats into five groups with a 1D convolutional network and shows them in a web app, including a monitor-style strip you can play, zoom and click.
-- **Part 2 (optional)** outlines the left atrium in heart MRI scans with a 3D U-Net.
+HeartSense is a web app backed by two trained deep learning models:
 
-> HeartSense is an educational and research application. Its predictions are not medical diagnoses and should not be used to make healthcare decisions.
+- **ECG analysis.** A 1D convolutional network sorts every heartbeat in a recording into five groups and shows them on a monitor-style strip you can play, zoom and click.
+- **Heart MRI.** A 3D U-Net outlines the left atrium in MRI scans, slice by slice.
 
-The full write-up, with method, results and limits, is in [docs/REPORT.md](docs/REPORT.md).
+![The ECG monitor](docs/images/monitor.png)
 
-| | Result on people the model never saw |
-|---|---|
-| ECG, MIT-BIH test patients | 93.9% accuracy, 88% of flags right (average of five runs) |
-| ECG, INCART (another country and equipment) | 96.7% accuracy, 89% of flags right (average of five runs) |
-| Heart MRI, four test scans | average Dice 0.89 |
+## Highlights
 
-It still misses most fusion beats, and about two in three "early beat" answers are wrong. The report covers this in detail.
+- Trained on nearly 194,000 heartbeats labelled by experts, from two public databases
+- Compares each beat with the same person's own usual beat, so it adapts to how different healthy hearts look
+- Tested on recordings kept out of training, including a separate database from another country
+- Finds heartbeats by itself in uploaded CSV files
+- Explains every result in plain language, with the model's confidence
+- Runs on an ordinary laptop, with no GPU needed for the app
+
+## Results
+
+All figures come from recordings or scans the models never saw in training.
+
+| Model | Test data | Result |
+|---|---|---|
+| ECG | INCART, 75 recordings, 175,735 beats | 96.7% accuracy |
+| ECG | MIT-BIH, 23 recordings, 51,879 beats | 93.9% accuracy |
+| Heart MRI | 4 scans | 0.89 average Dice score |
+
+ECG figures are averages of five training runs. The method and full evaluation are in the [project report](docs/REPORT.md).
+
+![Left atrium segmentation](docs/images/mri.png)
+
+## Built with
+
+Python, PyTorch, MONAI, FastAPI, NumPy, SciPy, pandas, scikit-learn, and plain HTML, CSS and JavaScript.
 
 ## Start the app
 
@@ -100,10 +119,6 @@ tests/              python -m pytest
                     (python -m heartsense.web.check lists any library that will not load)
 ```
 
-## Why not Streamlit?
-
-The brief suggested Streamlit unless something else was justified. The monitor strip is the centre of the app: it has to sweep smoothly, be dragged and zoomed on a phone, and react to clicks on single beats. Streamlit reruns the whole script on each interaction, which makes that jerky. A small FastAPI server with plain HTML and JavaScript does it smoothly, has no build step and needs fewer packages.
-
 ## Data and credits
 
 - MIT-BIH Arrhythmia Database: Moody GB, Mark RG. *IEEE Eng Med Biol* 20(3):45-50, 2001. [PhysioNet](https://physionet.org/content/mitdb/1.0.0/), Open Data Commons Attribution License v1.0. Files in `samples/ecg` are excerpts, resampled to 125 Hz.
@@ -111,3 +126,7 @@ The brief suggested Streamlit unless something else was justified. The monitor s
 - Medical Segmentation Decathlon, Task02_Heart: [Simpson et al., 2019](https://arxiv.org/abs/1902.09063), data from King's College London, CC BY-SA 4.0. The scans in `samples/mri` are unchanged copies and keep that licence.
 - The MRI pipeline started from the [MONAI spleen tutorial](https://github.com/Project-MONAI/tutorials/blob/main/3d_segmentation/spleen_segmentation_3d.ipynb) (Apache 2.0).
 - Typeface: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License.
+
+## Disclaimer
+
+HeartSense is an educational and research application. Its predictions are not medical diagnoses and should not be used to make healthcare decisions.

@@ -171,7 +171,7 @@ try:  # Part 2 is optional: without MONAI installed the ECG app still runs.
 
     app.include_router(mri_router)
     MRI_READY = True
-except ImportError as exc:
+except Exception as exc:  # whatever is wrong with the MRI libraries, the ECG pages should still start
     MRI_READY = False
     log.warning("The heart MRI part is switched off: %s", exc)
     # Windows can refuse to load a library file; reinstalling packages would not help then.
