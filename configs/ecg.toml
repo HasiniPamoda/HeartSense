@@ -1,0 +1,44 @@
+# HeartSense, Part 1: ECG heartbeat classification
+
+[data]
+raw_dir        = "data/raw"          # mit-bih zip/folder and/or Kaggle CSVs go here
+processed_dir  = "data/processed"
+sampling_rate  = 125                 # Hz, same as the Kaggle heartbeat dataset
+beat_length    = 187                 # samples per beat, same as the Kaggle dataset
+bandpass       = false               # 0.5-40 Hz filter before cutting beats
+
+[split]
+# Patient-wise split. Based on the de Chazal et al. (2004) inter-patient split with two
+# documented changes: 202 moves to training because 201 and 202 are the same person, and
+# the four paced recordings (normally excluded) are shared out so class Q can be learned.
+train_records = [101, 106, 108, 109, 112, 115, 116, 119, 122, 124, 201, 202, 203, 207, 208, 209, 215, 220, 102, 104]
+val_records   = [114, 118, 205, 223, 230]
+test_records  = [100, 103, 105, 111, 113, 117, 121, 123, 200, 210, 212, 213, 214, 219, 221, 222, 228, 231, 232, 233, 234, 107, 217]
+beatwise_test_fraction = 0.2         # random beat split, mirrors how the Kaggle CSVs were made
+beatwise_val_fraction  = 0.1
+
+[model]
+filters     = 32
+kernel_size = 5
+dense_units = 64
+dropout     = 0.3
+shape_dropout = 0.0                  # only used together with beat timing
+
+[train]
+epochs        = 15
+batch_size    = 256
+learning_rate = 0.001
+weight_decay  = 0.0001
+weight_power  = 0.5                  # 0 = no class weights, 1 = full inverse frequency
+augment       = true
+seed          = 42
+
+[rhythm]                             # used instead of the values above with --rhythm
+bandpass      = true                 # chosen on validation patients, see docs/REPORT.md
+weight_power  = 1.0
+
+[app]
+default_model    = "patientwise_rhythm"  # trained on one group of people, tested on another
+unsure_below     = 0.60              # top probability under this is shown as "unsure"
+max_upload_mb    = 20
+max_minutes      = 30

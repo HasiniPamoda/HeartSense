@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeartSense</title>
+<meta name="description" content="Explore heartbeat patterns with ECG analysis and machine learning. An educational project.">
+<meta name="theme-color" content="#F8F6F1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F3350'/%3E%3Cpath d='M4 18h7l2-4 4 11 4-18 2 11h5' fill='none' stroke='%238FD6CC' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#/home" aria-label="HeartSense home">
+    <svg viewBox="0 0 44 24" aria-hidden="true"><path d="M1 14h11l3-5 5 14 6-22 4 13h13"/></svg>HeartSense
+  </a>
+  <button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  <nav id="nav" aria-label="Main">
+    <a href="#/home">Home</a>
+    <a href="#/analyse">ECG analysis</a>
+    <a href="#/monitor">Monitor</a>
+    <a href="#/results">Results</a>
+    <a href="#/mri">Heart MRI</a>
+    <a href="#/about">How it works</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1"><p class="loading">Getting things ready…</p></main>
+<footer>
+  <p id="disclaimer">HeartSense is an educational and research application. Its predictions are not medical diagnoses and should not be used to make healthcare decisions.</p>
+  <p>If you have chest pain, trouble breathing or feel faint, contact your local emergency service.</p>
+</footer>
+<noscript>HeartSense needs JavaScript to draw ECGs. Please turn it on and reload the page.</noscript>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

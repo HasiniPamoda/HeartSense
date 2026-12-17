@@ -1,0 +1,32 @@
+# HeartSense, Part 2: left atrium segmentation (Medical Segmentation Decathlon, Task02_Heart)
+
+[data]
+raw_dir = "data/raw"                 # Task02_Heart.tar or the unpacked Task02_Heart folder
+# Only the 20 labelled scans can be scored. 4 are kept for testing and 3 for choosing the best epoch.
+test_scans = ["la_003", "la_010", "la_019", "la_029"]
+val_scans  = ["la_009", "la_021", "la_026"]
+demo_scans = ["la_003", "la_010", "la_029"]   # test scans copied into samples/mri for the app
+
+[train]
+profile        = "auto"              # auto = gpu when one is available, otherwise cpu
+learning_rate  = 0.001
+weight_decay   = 0.00001
+seed           = 42
+
+[profile.cpu]                        # small enough to train on a laptop
+spacing        = [2.0, 2.0, 2.0]     # mm
+patch          = [80, 80, 80]
+channels       = [16, 32, 64, 128]
+epochs         = 200
+patches_per_scan = 2
+batch_scans    = 1
+validate_every = 5
+
+[profile.gpu]                        # closer to the MONAI tutorial, for Colab or a workstation
+spacing        = [1.25, 1.25, 1.37]
+patch          = [96, 96, 96]
+channels       = [16, 32, 64, 128, 256]
+epochs         = 400
+patches_per_scan = 4
+batch_scans    = 2
+validate_every = 5

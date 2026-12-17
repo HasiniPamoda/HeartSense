@@ -1,0 +1,24 @@
+{
+  "model": {
+    "filters": 32,
+    "kernel_size": 5,
+    "dense_units": 64,
+    "dropout": 0.3,
+    "beat_length": 187,
+    "classes": 5,
+    "rhythm": false,
+    "shape_dropout": 0.0
+  },
+  "classes": [
+    "N",
+    "S",
+    "V",
+    "F",
+    "Q"
+  ],
+  "preprocessing": {
+    "sampling_rate": 125,
+    "beat_length": 187,
+    "bandpass": false
+  }
+}

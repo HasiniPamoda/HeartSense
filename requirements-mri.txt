@@ -1,0 +1,4 @@
+# Part 2: heart MRI segmentation (optional, on top of requirements.txt)
+monai>=1.4
+nibabel>=5.2
+pillow>=10
