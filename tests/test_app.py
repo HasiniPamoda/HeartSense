@@ -46,3 +46,20 @@ def test_export_has_one_row_per_beat():
     text = client.post("/api/export", params={"source": "sample:steady"}).text.splitlines()
     n = client.post("/api/analyse", params={"source": "sample:steady"}).json()["summary"]["beats"]
     assert len(text) == n + 2
+
+
+def test_page_scripts_are_valid_javascript(tmp_path):
+    """A typo in the page code breaks every page, and the Python tests above would not notice."""
+    import shutil
+    import subprocess
+
+    from heartsense.config import ROOT
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is not installed")
+    for js in (ROOT / "heartsense/web/static").glob("*.js"):
+        copy = tmp_path / f"{js.stem}.mjs"
+        copy.write_text(js.read_text(encoding="utf-8"), encoding="utf-8")
+        done = subprocess.run([node, "--check", str(copy)], capture_output=True, text=True)
+        assert done.returncode == 0, f"{js.name}: {done.stderr}"

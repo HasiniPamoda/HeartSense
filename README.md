@@ -18,7 +18,9 @@ The two parts are two views of the same heart. The ECG shows how its electrical 
 - Tested on recordings kept out of training, including a separate database from another country
 - Finds heartbeats by itself in uploaded CSV files
 - Explains every result in plain language, with the model's confidence
-- Measures the left atrium's volume from a 3D MRI in under a minute, on uploaded scans too
+- Shows why each beat got its answer: where the model looked, and whether the beat's timing mattered
+- Measures the left atrium's volume from a 3D MRI in under a minute, on uploaded scans too, and warns when a scan looks unlike the ones it learned from
+- Benchmarked against simpler models and published studies, with confidence intervals per patient
 - Runs on an ordinary laptop, with no GPU needed for the app
 
 ## Results
@@ -83,6 +85,9 @@ python -m heartsense.ecg.wide compare      # choose settings on validation patie
 python -m heartsense.ecg.seeds             # five runs of the first model, for comparison
 python -m heartsense.ecg.wide final        # five runs, both tests, and the model for the app
 python -m heartsense.ecg.pipeline_test     # the app's whole chain, including its beat finder
+python -m heartsense.ecg.baselines         # simpler models on the same tests
+python -m heartsense.ecg.patients          # per-patient results and confidence intervals
+python -m heartsense.ecg.explain           # check that the explanations point at what matters
 ```
 
 `python -m heartsense.ecg.compare` repeats the comparison of settings on the validation patients.
