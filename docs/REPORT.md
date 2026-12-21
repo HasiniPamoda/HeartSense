@@ -262,6 +262,65 @@ All scores so far start from beat positions marked by cardiologists. The app mus
 
 The beat finder missed 137 of 51,879 beats and invented 70, so it costs little. Short uploads cost little too.
 
+### 6.5 What each part adds
+
+Simpler models were trained on the same recordings (seed 42) and tested once on the same beats. Se is sensitivity (share found) and +P is positive predictivity (share of answers that were right), in percent, as ECG studies usually report them.
+
+| Model | MIT-BIH macro-F1 | S Se / +P | V Se / +P | INCART macro-F1 | S Se / +P | V Se / +P |
+|---|---:|---:|---:|---:|---:|---:|
+| Always normal | 0.18 | 0 / 0 | 0 / 0 | 0.19 | 0 / 0 | 0 / 0 |
+| Timing only | 0.38 | 10 / 9 | 66 / 62 | 0.41 | 58 / 18 | 74 / 86 |
+| Shape only | 0.56 | 24 / 23 | 82 / 85 | 0.42 | 58 / 17 | 76 / 95 |
+| Shape + timing | 0.58 | 20 / 26 | 88 / 92 | 0.47 | 89 / 34 | 79 / 97 |
+| Final model | 0.63 | 28 / 36 | 92 / 92 | 0.50 | 93 / 34 | 83 / 94 |
+
+"Always normal" shows what accuracy alone is worth here. Timing alone already finds many V beats; the beat's shape adds most; timing and the person's usual beat each add more on top. The final model is the best or close to it on every measure except S sensitivity on MIT-BIH, which section 6.3 explains.
+
+### 6.6 How this compares with published work
+
+Studies that also test on patients kept out of training, using the de Chazal division of MIT-BIH, report the following (percent, as collected by Garcia et al., 2017):
+
+| Study | S Se | S +P | V Se | V +P |
+|---|---:|---:|---:|---:|
+| de Chazal et al., 2004 | 76 | 38 | 77 | 82 |
+| Llamedo and Martínez, 2011 | 77 | 39 | 81 | 87 |
+| Mar et al., 2011 | 83 | 33 | 86 | 75 |
+| Ye et al., 2012 | 60 | 53 | 81 | 63 |
+| Lin and Yang, 2014 | 81 | 31 | 86 | 73 |
+| Huang et al., 2014 | 91 | 42 | 94 | 91 |
+| Garcia et al., 2017 | 62 | 53 | 87 | 59 |
+| **HeartSense, MIT-BIH test patients** | **28** | **36** | **92** | **92** |
+| **HeartSense, INCART** | **93** | **34** | **83** | **94** |
+
+The comparison is approximate. HeartSense's test set differs slightly (recording 202 is in training, and two paced recordings are in testing), and its model also learned from a second database. With that said, ventricular beats are found about as well as by the best of these methods, with similar or fewer false alarms. S beats on MIT-BIH are found far less often, almost entirely because of recording 232 (section 6.3); on INCART, from other people and equipment, S sensitivity is high.
+
+### 6.7 Uncertainty: patients, not beats
+
+Beats from one person are not independent, so 95% confidence intervals were made by resampling whole patients 2,000 times (23 people in the MIT-BIH test set, 32 in INCART; recordings of the same person were kept together). App model, seed 42:
+
+| | MIT-BIH test patients | INCART |
+|---|---|---|
+| Accuracy | 0.940 (0.885 to 0.979) | 0.964 (0.947 to 0.978) |
+| Macro-F1 | 0.630 (0.446 to 0.687) | 0.497 (0.412 to 0.559) |
+| Abnormal beats flagged | 0.819 (0.574 to 0.981) | 0.943 (0.869 to 0.984) |
+| Normal beats left alone | 0.978 (0.952 to 0.996) | 0.983 (0.973 to 0.990) |
+| Flags that are right | 0.892 (0.709 to 0.979) | 0.888 (0.835 to 0.930) |
+| S found (Se) | 0.276 (0.167 to 0.833) | 0.928 (0.781 to 0.982) |
+| S answers right (+P) | 0.359 (0.099 to 0.725) | 0.335 (0.057 to 0.611) |
+| V found (Se) | 0.917 (0.780 to 0.978) | 0.831 (0.734 to 0.902) |
+| V answers right (+P) | 0.924 (0.801 to 0.972) | 0.943 (0.905 to 0.975) |
+
+The intervals are wide, above all for S beats, because a few people hold most of them. With 23 to 32 people per test set, differences of a few points between models should not be over-read. The per-person results are in `reports/ecg_patients.json`.
+
+### 6.8 Explaining an answer
+
+For any beat, the Results page shows two things:
+
+1. **Where the model looked.** Grad-CAM (Selvaraju et al., 2017) on the last convolutional block, stretched over the 1.5 s window, shades the parts of the beat that pushed the model towards its answer.
+2. **Whether timing mattered.** The same beat is scored again as if it had arrived exactly on time. For early (S) beats this often drops the confidence from over 70% to almost nothing.
+
+Grad-CAM can highlight things that don't matter, so it was checked with a deletion test on 2,000 flagged test beats. Replacing the most highlighted fifth of each beat with the person's usual beat lowered the model's confidence by 8.5 points on average, against 3.8 points for a random fifth. The highlighting points at parts that matter, though not overwhelmingly. Timing changed the answer's confidence by more than 15 points for 39% of flagged beats.
+
 ## 7. The app
 
 A FastAPI server loads the trained weights and analyses each recording when asked. Nothing on screen is precomputed. Continuous recordings use the second model (seed 42, fixed in advance, not the best of the five). Separate beats in the Kaggle layout use the shape-only model from section 5, which is much weaker.
@@ -271,6 +330,8 @@ The five samples are one-minute strips from test patients, picked by the cardiol
 Design choices: warm off-white pages with one dark element, the monitor; a typeface made for readability; coral used only for flagged beats, always with a letter or text beside it; no alarming wording; keyboard control of the strip. The monitor replays a recording that has already been analysed. It does not process a live signal.
 
 The Heart MRI page also accepts uploads: a single 3D scan as a .nii or .nii.gz file. The app checks the file and explains what is wrong with pictures, DICOM slices, time series and flat or damaged files. An upload has no expert outline, so the page shows the measured volume but no accuracy score, and says plainly that the volume is not a medical result. On la_001, one of the ten scans in the dataset that were never labelled or used in training, it took about five seconds and measured 100 ml.
+
+Two safeguards protect uploads. A scan stored with a different axis order is turned to match the training scans first; in a test, the same scan saved two ways gave the same volume. And the app warns when the model looks unsure. On all 21 suitable scans checked, at most 27% of the outline fell in the doubtful 0.2 to 0.8 probability band, the outline formed one connected region, and volumes were 69 to 139 ml. Rotated, scrambled or noise-only volumes went far outside this (60% to over 1,000% doubtful, scattered regions, or nothing found). The warning appears above 40% doubtful, below 90% connected, or outside 30 to 250 ml. A heavily noised but otherwise normal scan passed, and its outline was still sensible.
 
 ## 8. Limitations
 
@@ -359,6 +420,7 @@ This agrees with the four-scan result (0.89), so that result was not a lucky dra
 
 ## References
 
+- Garcia G, Moreira G, Menotti D, Luz E. Inter-patient ECG heartbeat classification with temporal VCG optimized by PSO. *Scientific Reports* 7:10543, 2017.
 - Goldberger AL et al. PhysioBank, PhysioToolkit, and PhysioNet. *Circulation* 101(23):e215-e220, 2000. Supraventricular database: https://physionet.org/content/svdb/1.0.0/ and INCART: https://physionet.org/content/incartdb/1.0.0/
 - Guo C, Pleiss G, Sun Y, Weinberger KQ. On Calibration of Modern Neural Networks. 2017. https://arxiv.org/abs/1706.04599
 - de Chazal P, O'Dwyer M, Reilly RB. Automatic classification of heartbeats using ECG morphology and heartbeat interval features. *IEEE Trans Biomed Eng* 51(7):1196-1206, 2004.
@@ -366,4 +428,5 @@ This agrees with the four-scan result (0.89), so that result was not a lucky dra
 - Moody GB, Mark RG. The impact of the MIT-BIH Arrhythmia Database. *IEEE Eng Med Biol* 20(3):45-50, 2001. https://physionet.org/content/mitdb/1.0.0/
 - Pan J, Tompkins WJ. A real-time QRS detection algorithm. *IEEE Trans Biomed Eng* 32(3):230-236, 1985.
 - Ronneberger O, Fischer P, Brox T. U-Net: Convolutional networks for biomedical image segmentation. 2015. https://arxiv.org/abs/1505.04597
+- Selvaraju RR et al. Grad-CAM: Visual explanations from deep networks via gradient-based localization. ICCV 2017. https://arxiv.org/abs/1610.02391
 - Simpson AL et al. A large annotated medical image dataset for the development and evaluation of segmentation algorithms. 2019. https://arxiv.org/abs/1902.09063

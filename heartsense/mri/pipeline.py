@@ -94,6 +94,7 @@ class AtriumSegmenter:
         self.model.load_state_dict(torch.load(folder / "model.pt", map_location=self.device, weights_only=True))
         self.model.eval()
         self.pre = Compose(preprocess(self.profile["spacing"], keys=("image",)))
+        self.last_check: dict = {}
         self.load = LoadImage(ensure_channel_first=True)
         self.to_original = ResampleToMatch(mode="bilinear", padding_mode="zeros")
 
@@ -110,4 +111,10 @@ class AtriumSegmenter:
         # Both grids know where they sit in the scanner, so this lines them up in millimetres.
         prob = self.to_original(prob, self.load(str(image))).as_tensor()
         prob = prob.squeeze(0).numpy().astype(np.float32)
-        return prob * largest_region(prob > 0.5)
+        keep = largest_region(prob > 0.5)
+        found = int((prob > 0.5).sum())
+        # How sure the model was: share of the outline in the doubtful 0.2-0.8 band, and how
+        # much of what it marked formed one connected region.
+        self.last_check = {"doubtful": float(((prob > 0.2) & (prob < 0.8)).sum() / max(found, 1)),
+                           "connected": float(keep.sum() / max(found, 1)) if found else 0.0}
+        return prob * keep

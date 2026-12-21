@@ -1,0 +1,9 @@
+{
+  "beats": 2000,
+  "share_replaced": 0.2,
+  "confidence_drop": {
+    "highlighted": 0.08455894142389297,
+    "random": 0.03760730102658272
+  },
+  "timing_mattered_share": 0.3885
+}

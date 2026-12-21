@@ -1,4 +1,4 @@
-import { Strip, overview, heroStrip, spark, beatPlot, COLOURS } from "./ecg.js";
+import { Strip, overview, heroStrip, spark, beatPlot, whyPlot, COLOURS } from "./ecg.js";
 import { KIND, esc, pct, num, many, clock, verdict } from "./text.js";
 
 const main = document.querySelector("#main"), nav = document.querySelector("#nav"), menu = document.querySelector(".menu");
@@ -220,7 +220,8 @@ function results() {
   const v = verdict(r), s = r.summary, test = state.info.results[r.model], labelled = r.beats.filter(b => b.expert), same = labelled.filter(b => b.expert === b.cls).length;
   main.innerHTML = `<div class="wrap page">
     <header><p class="soft">${esc(r.name)}${r.sample ? " (sample data)" : ""}</p><div class="verdict ${s.flagged ? "flag" : ""}" style="margin-top:.8rem"><h1>${v.head}</h1><p class="lead">${v.body}</p></div></header>
-    <section class="card"><div class="row" style="justify-content:space-between"><h2>One beat up close</h2><div class="row"><button class="btn" data-go="-1">Previous</button><button class="btn" data-go="1">Next</button></div></div><div class="inspect" data-inspect aria-live="polite" style="margin-top:1.2rem"></div></section>
+    <section class="card"><div class="row" style="justify-content:space-between"><h2>One beat up close</h2><div class="row"><button class="btn" data-go="-1">Previous</button><button class="btn" data-go="1">Next</button></div></div><div class="inspect" data-inspect aria-live="polite" style="margin-top:1.2rem"></div>
+      <div data-why class="beatplot" aria-live="polite" style="margin-top:1.6rem;border-top:1px solid var(--line);padding-top:1.4rem"></div></section>
     <section class="twocol"><div><h2>The whole recording</h2><div style="margin-top:1rem">${breakdown(s.counts)}</div>
       <p class="soft" style="margin-top:1rem">${num(s.beats)} beats${s.rate ? `, about ${s.rate} per minute` : ""}. <a href="#/monitor">See them on the monitor</a></p></div>
       <div><h2>How far to trust this</h2><div style="display:grid;gap:.8rem;margin-top:.7rem" data-trust></div></div></section>
@@ -230,7 +231,22 @@ function results() {
   const show = () => {
     const b = r.beats[state.beat], c = test?.per_class[b.cls];
     $("[data-inspect]").innerHTML = `<div class="beatplot">${plot(b)}</div><div><h3>Beat ${num(b.i + 1)} of ${num(s.beats)}</h3><p style="font-size:1.35rem;font-weight:650;line-height:1.25;margin:.15rem 0 .5rem">${KIND[b.cls].name}</p>${tag(b)}<p style="margin-top:.8rem">${KIND[b.cls].result} The model's confidence is ${pct(best(b))}.${b.unsure ? " That is low, so treat this as a guess." : ""}</p>${expert(b)}<div style="margin-top:1rem">${probabilities(b)}</div></div>`;
+    why(b);
     $("[data-trust]").innerHTML = `<p><strong>Confidence is not certainty.</strong> A figure like ${pct(best(b))} says how closely a beat matches what the model has learned. It isn't the chance that something is wrong with a heart.</p>` + (c ? (c.support && c.precision ? `<p>On ${num(test.beats)} beats from people it had never seen, when the model answered “${KIND[b.cls].name.toLowerCase()}” it was right <strong>${pct(c.precision)}</strong> of the time. It found <strong>${pct(c.recall)}</strong> of the beats that really belonged there.</p>` : `<p>In testing on new people, the model was never right when it gave this answer. Please don't rely on it.</p>`) : "") + `<p><a href="#/about">How it was tested</a></p>`;
+  };
+  const seen = new Map();
+  const why = async b => {
+    const box = $("[data-why]"), mine = b.i; box.innerHTML = `<h3>Why this answer?</h3><p class="soft small" style="margin-top:.4rem">Working it out…</p>`;
+    try {
+      const e = seen.get(b.i) ?? await api(`/api/explain?source=${encodeURIComponent(r.source)}&i=${b.i}`); seen.set(b.i, e);
+      if (state.beat !== mine || !$("[data-why]")) return;
+      const name = KIND[b.cls].name.toLowerCase(), gap = e.p_on_time == null ? 0 : e.p - e.p_on_time;
+      const timing = e.p_on_time == null ? "These beats came without timing information, so only the shape counted."
+        : gap > .15 ? `<strong>Timing mattered.</strong> Had this beat arrived exactly on time, the model's confidence in “${name}” would drop from ${pct(e.p)} to ${pct(e.p_on_time)}.`
+        : gap < -.15 ? `Timing made the model less sure: on time, its confidence in “${name}” would rise from ${pct(e.p)} to ${pct(e.p_on_time)}.`
+        : `Timing made little difference here (${pct(e.p)} against ${pct(e.p_on_time)} if on time), so the shape decided it.`;
+      box.innerHTML = `<h3>Why this answer?</h3><p style="margin:.4rem 0 1rem">${timing} The shading shows which parts of the beat pushed the model towards its answer.</p>${whyPlot(e, COLOURS[b.cls])}<p class="soft small" style="margin-top:.6rem">Shading from Grad-CAM. It shows where the model looked, not proof of why a heart behaves this way.</p>`;
+    } catch (err) { if ($("[data-why]")) $("[data-why]").innerHTML = ""; }
   };
   $$("[data-go]").forEach(b => b.onclick = () => { state.beat = (state.beat + +b.dataset.go + r.beats.length) % r.beats.length; show(); });
   $("[data-csv]").onclick = download; show();
@@ -262,8 +278,8 @@ async function mri() {
     $("[data-cap]").textContent = has() ? "With the model's drawing" : "The model hasn't drawn on this yet";
   };
   const facts = f => !f.found ? `<div class="msg bad"><p>The model didn't find a left atrium in this scan. It may not be a heart MRI of the kind the model learned from.</p></div>`
-    : f.dice == null ? `<div class="facts"><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>left atrium volume the model measured</div><div><b class="num">${scan.slices}</b>slices checked, in under a minute</div></div><p class="soft small" style="margin-top:.8rem">There's no expert outline for an uploaded scan, so its accuracy can't be scored. Please don't read this volume as a medical result.</p>`
-    : `<div class="facts"><div><b class="num">${f.dice.toFixed(2)}</b>Dice score: how much the model's area and the expert's overlap</div><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>volume the model measured. The expert's drawing gives ${f.truth_ml.toFixed(0)} ml</div><div><b class="num">${f.hd95_mm == null ? "n/a" : f.hd95_mm.toFixed(0) + " mm"}</b>edge error: 95% of the outline lies within this distance of the expert's</div></div>`;
+    : (f.unsure ? `<div class="msg bad" style="margin-bottom:1rem"><p><strong>The model was unsure about this scan.</strong> Its outline is patchy or an unusual size, which happens when a scan differs from the ones it learned from. Treat this outline and volume with extra caution.</p></div>` : "") + (f.dice == null ? `<div class="facts"><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>left atrium volume the model measured</div><div><b class="num">${scan.slices}</b>slices checked, in under a minute</div></div><p class="soft small" style="margin-top:.8rem">There's no expert outline for an uploaded scan, so its accuracy can't be scored. Please don't read this volume as a medical result.</p>`
+    : `<div class="facts"><div><b class="num">${f.dice.toFixed(2)}</b>Dice score: how much the model's area and the expert's overlap</div><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>volume the model measured. The expert's drawing gives ${f.truth_ml.toFixed(0)} ml</div><div><b class="num">${f.hd95_mm == null ? "n/a" : f.hd95_mm.toFixed(0) + " mm"}</b>edge error: 95% of the outline lies within this distance of the expert's</div></div>`);
   const choose = id => {
     scan = m.scans.find(s => s.id === id); k = scan.middle; token++;
     $$("[data-scan]").forEach(b => { const on = b.dataset.scan === id; b.classList.toggle("main", on); b.setAttribute("aria-pressed", on); });

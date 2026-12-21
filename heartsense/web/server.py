@@ -143,6 +143,14 @@ def analyse(source: str = Query(...)):
     return {"source": source, "name": name, "sample": meta is not None, "model": model, **result}
 
 
+@app.get("/api/explain")
+def explain(source: str, i: int):
+    """Where the model looked for one beat, and whether its timing mattered."""
+    _, rec, _ = load_recording(source)
+    model = CFG["app"]["default_model"] if rec.kind == "strip" else "patientwise"
+    return classifier(model).explain(rec, i)
+
+
 @app.get("/api/template/{kind}")
 def template(kind: str):
     """Example files showing the two layouts the upload box accepts."""

@@ -123,3 +123,32 @@ def test_uploaded_scan_gets_a_volume_but_no_score():
 def test_wrong_files_are_explained(tmp_path, make, words):
     r = _client().post("/api/mri/upload", files={"file": ("x", make(tmp_path))})
     assert r.status_code == 422 and words in r.json()["detail"]
+
+
+def test_scan_saved_in_another_orientation_gives_the_same_volume(tmp_path):
+    """Same scan, different axis order in the file: the upload is turned back and measured alike."""
+    from heartsense.config import SAMPLES
+
+    client = _client()
+    image = nib.load(SAMPLES / "mri" / "la_003.nii.gz")
+    turned = image.as_reoriented(nib.orientations.axcodes2ornt(("P", "S", "R")))
+    nib.save(turned, tmp_path / "turned.nii.gz")
+    volumes = []
+    for raw in ((SAMPLES / "mri" / "la_003.nii.gz").read_bytes(), (tmp_path / "turned.nii.gz").read_bytes()):
+        scan = client.post("/api/mri/upload", files={"file": ("x.nii.gz", raw)}).json()
+        facts = client.post("/api/mri/segment", params={"scan": scan["id"]}).json()
+        assert not facts["unsure"]
+        volumes.append(facts["volume_ml"])
+    assert abs(volumes[0] - volumes[1]) < 1
+
+
+def test_unsuitable_scan_gets_a_warning(tmp_path):
+    from heartsense.config import SAMPLES
+
+    image = nib.load(SAMPLES / "mri" / "la_003.nii.gz")
+    data = np.rot90(np.asarray(image.dataobj, np.float32), 1, (0, 2))  # scrambled anatomy, same header
+    nib.save(nib.Nifti1Image(np.ascontiguousarray(data), image.affine), tmp_path / "odd.nii.gz")
+    client = _client()
+    scan = client.post("/api/mri/upload", files={"file": ("odd.nii.gz", (tmp_path / "odd.nii.gz").read_bytes())}).json()
+    facts = client.post("/api/mri/segment", params={"scan": scan["id"]}).json()
+    assert facts["unsure"] or not facts["found"]

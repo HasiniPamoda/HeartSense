@@ -31,6 +31,9 @@ from .render import image_png, mask_png, outline_png
 router = APIRouter(prefix="/api/mri")
 FOLDER = SAMPLES / "mri"
 MAX_MB = 200
+# Where the model was unsure on all 21 suitable scans it was checked on: at most 27% of the outline in
+# the doubtful band, one connected region, 69-139 ml. Clearly unsuitable scans went far outside this.
+DOUBTFUL_ABOVE, CONNECTED_BELOW, VOLUME_ML = 0.40, 0.90, (30, 250)
 KEEP_UPLOADS = 5
 
 _lock = Lock()
@@ -128,6 +131,13 @@ def check_upload(raw: bytes, name: str) -> Path:
             raise HTTPException(422, "The file doesn't say a believable size for its voxels, so the volume "
                                      "couldn't be measured.")
         np.asarray(image.dataobj[..., :1])  # make sure the image data can actually be read
+        # Turn the scan to the same axis order as the scans the model learned from.
+        target = nib.aff2axcodes(nib.load(FOLDER / f"{scan_ids()[0]}.nii.gz").affine)
+        if nib.aff2axcodes(image.affine) != target or len(shape) == 4:
+            data = np.asarray(image.dataobj).reshape(shape[:3])
+            image = nib.Nifti1Image(data, image.affine).as_reoriented(
+                nib.orientations.ornt_transform(nib.io_orientation(image.affine), nib.orientations.axcodes2ornt(target)))
+            nib.save(image, path)
     except HTTPException:
         path.unlink(missing_ok=True)
         raise
@@ -165,6 +175,10 @@ def segment(scan: str):
                 facts = {"dice": None, "hd95_mm": None, "truth_ml": None,
                          "volume_ml": float(found.sum()) * float(np.prod(d["spacing"])) / 1000}
             facts["found"] = bool(found.any())
+            check = segmenter().last_check
+            facts["unsure"] = bool(found.any()) and (check["doubtful"] > DOUBTFUL_ABOVE or check["connected"] < CONNECTED_BELOW
+                                                     or not VOLUME_ML[0] <= facts["volume_ml"] <= VOLUME_ML[1])
+            facts["doubtful_share"] = round(check["doubtful"], 3)
             facts["best_slice"] = int(found.sum((0, 1)).argmax()) if found.any() else d["middle"]
             _results[scan] = (prob, facts)
     return _results[scan][1]

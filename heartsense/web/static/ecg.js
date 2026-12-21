@@ -243,3 +243,20 @@ export function beatPlot(wave, reference, colour, refLabel) {
     <path d="${path(wave)}" fill="none" stroke="${colour}" stroke-width="2.8" stroke-linejoin="round"/>
     <g transform="translate(${W - 196} 12)"><line x2="22" stroke="${colour}" stroke-width="2.8"/><text x="28" y="4">This beat</text><line x1="92" x2="114" stroke="#A9B2BC" stroke-width="2" stroke-dasharray="5 4"/><text x="120" y="4">${refLabel}</text></g></svg>`;
 }
+
+// Where the model looked: the beat (and the person's usual beat) over a shaded attention band.
+export function whyPlot(e, colour) {
+  const W = 920, H = 250, L = 12, T = 34, B = 34, n = e.beat.length, ms = 8;
+  const all = e.usual ? e.beat.concat(e.usual) : e.beat, lo = Math.min(...all), hi = Math.max(...all), k = (hi - lo) || 1;
+  const X = i => L + i / (n - 1) * (W - 2 * L), Y = v => T + (1 - (v - lo) / k) * (H - T - B);
+  const path = a => a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
+  const stops = e.cam.map((c, i) => `<stop offset="${(i / (n - 1)).toFixed(4)}" stop-color="#F0B13C" stop-opacity="${(Math.max(0, c - .08) * .55).toFixed(3)}"/>`).join("");
+  const bands = `<defs><linearGradient id="cam">${stops}</linearGradient></defs><rect x="${L}" y="${T - 6}" width="${W - 2 * L}" height="${H - T - B + 6}" fill="url(#cam)"/>`;
+  const ticks = []; for (let t = Math.ceil(e.start_ms / 250) * 250; t <= e.start_ms + (n - 1) * ms; t += 250) { const x = X((t - e.start_ms) / ms); ticks.push(`<line x1="${x}" x2="${x}" y1="${T - 6}" y2="${H - B}" stroke="#ECEAE3"/><text x="${x}" y="${H - 12}" text-anchor="${x < L + 30 ? "start" : "middle"}">${t === 0 ? "peak" : t + " ms"}</text>`); }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The beat with the parts the model relied on shaded">${ticks.join("")}${bands}
+    ${e.usual ? `<path d="${path(e.usual)}" fill="none" stroke="#A9B2BC" stroke-width="2" stroke-dasharray="5 5"/>` : ""}
+    <path d="${path(e.beat)}" fill="none" stroke="${colour}" stroke-width="2.6" stroke-linejoin="round"/>
+    <g transform="translate(${L} 14)"><rect width="16" height="10" y="-8" fill="#F0B13C" opacity=".45"/><text x="22">what the model relied on most</text>
+    <line x1="250" x2="272" y1="-3" y2="-3" stroke="${colour}" stroke-width="2.6"/><text x="278">this beat</text>
+    ${e.usual ? `<line x1="352" x2="374" y1="-3" y2="-3" stroke="#A9B2BC" stroke-width="2" stroke-dasharray="5 4"/><text x="380">this person's usual beat</text>` : ""}</g></svg>`;
+}
