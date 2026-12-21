@@ -95,7 +95,8 @@ def info():
     return {"classes": CLASSES, "names": NAMES, "disclaimer": DISCLAIMER,
             "typical": json.loads(typical.read_text()) if typical.exists() else {},
             "results": {n: r for n in names if (r := report(f"ecg_{n}"))},
-            "figures": sorted(p.name for p in FIGURES.glob("*.png")), "mri": report("mri")}
+            "figures": sorted(p.name for p in FIGURES.glob("*.png")), "mri": report("mri"),
+            "mri_cv": report("mri_crossval")}
 
 
 @app.get("/api/samples")

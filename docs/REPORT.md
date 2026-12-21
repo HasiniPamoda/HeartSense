@@ -270,6 +270,8 @@ The five samples are one-minute strips from test patients, picked by the cardiol
 
 Design choices: warm off-white pages with one dark element, the monitor; a typeface made for readability; coral used only for flagged beats, always with a letter or text beside it; no alarming wording; keyboard control of the strip. The monitor replays a recording that has already been analysed. It does not process a live signal.
 
+The Heart MRI page also accepts uploads: a single 3D scan as a .nii or .nii.gz file. The app checks the file and explains what is wrong with pictures, DICOM slices, time series and flat or damaged files. An upload has no expert outline, so the page shows the measured volume but no accuracy score, and says plainly that the volume is not a medical result. On la_001, one of the ten scans in the dataset that were never labelled or used in training, it took about five seconds and measured 100 ml.
+
 ## 8. Limitations
 
 - **The MIT-BIH test patients were not fully untouched.** Early in development an unfinished model was scored on them to check the code, and the first model's errors on them motivated the second. All settings were still chosen on validation patients. INCART had no such exposure, which makes it the cleaner test.

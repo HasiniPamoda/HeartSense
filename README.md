@@ -5,7 +5,9 @@ Explore heartbeats and heart scans with machine learning.
 HeartSense is a web app backed by two trained deep learning models:
 
 - **ECG analysis.** A 1D convolutional network sorts every heartbeat in a recording into five groups and shows them on a monitor-style strip you can play, zoom and click.
-- **Heart MRI.** A 3D U-Net outlines the left atrium in MRI scans, slice by slice.
+- **Heart MRI.** A 3D U-Net outlines the left atrium in MRI scans, measures its volume, and accepts your own scans as uploads.
+
+The two parts are two views of the same heart. The ECG shows how its electrical signal behaves beat by beat, and the MRI shows its structure. Doctors often weigh both: irregular rhythms such as atrial fibrillation tend to go together with an enlarged left atrium.
 
 ![The ECG monitor](docs/images/monitor.png)
 
@@ -16,6 +18,7 @@ HeartSense is a web app backed by two trained deep learning models:
 - Tested on recordings kept out of training, including a separate database from another country
 - Finds heartbeats by itself in uploaded CSV files
 - Explains every result in plain language, with the model's confidence
+- Measures the left atrium's volume from a 3D MRI in under a minute, on uploaded scans too
 - Runs on an ordinary laptop, with no GPU needed for the app
 
 ## Results

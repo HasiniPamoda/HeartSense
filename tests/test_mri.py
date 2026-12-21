@@ -79,3 +79,47 @@ def test_pictures_are_pngs_and_turned_upright():
     assert row < 35 and col < 35
     for png in (image_png(v, 2, (0, 1)), mask_png(v, 2), outline_png(v, 2)):
         assert png[:4] == b"\x89PNG"
+
+
+def _client():
+    from fastapi.testclient import TestClient
+
+    from heartsense.config import MODELS, SAMPLES
+    if not (MODELS / "mri_unet" / "model.pt").exists() or not (SAMPLES / "mri" / "la_003.nii.gz").exists():
+        pytest.skip("needs the trained MRI model and a sample scan")
+    from heartsense.web.server import app
+    return TestClient(app)
+
+
+def _nifti(tmp_path, shape, zooms=(1.25, 1.25, 1.37)):
+    affine = np.diag([*zooms[:3], 1.0])
+    nib.save(nib.Nifti1Image(np.zeros(shape, np.float32), affine), tmp_path / "x.nii.gz")
+    return (tmp_path / "x.nii.gz").read_bytes()
+
+
+def test_uploaded_scan_gets_a_volume_but_no_score():
+    from heartsense.config import SAMPLES
+
+    client = _client()
+    up = client.post("/api/mri/upload", files={"file": ("mine.nii.gz", (SAMPLES / "mri" / "la_003.nii.gz").read_bytes())})
+    assert up.status_code == 200, up.text
+    scan = up.json()
+    assert scan["title"] == "Your scan" and not scan["expert"]
+    facts = client.post("/api/mri/segment", params={"scan": scan["id"]}).json()
+    assert facts["found"] and facts["dice"] is None and 80 < facts["volume_ml"] < 120  # the expert says 96 ml
+    assert client.get("/api/mri/slice", params={"scan": scan["id"], "k": facts["best_slice"], "layer": "mask"}).status_code == 200
+    assert client.get("/api/mri/slice", params={"scan": scan["id"], "k": 0, "layer": "truth"}).status_code == 404
+
+
+@pytest.mark.parametrize("make, words", [
+    (lambda t: b"\x89PNG\r\n\x1a\n" + b"0" * 400, "picture"),
+    (lambda t: b"hello, this is not a scan" * 30, "isn't a NIfTI"),
+    (lambda t: b"\x00" * 128 + b"DICM" + b"\x00" * 400, "DICOM"),
+    (lambda t: _nifti(t, (64, 64, 40, 20)), "over time"),
+    (lambda t: _nifti(t, (256, 256, 1)), "flat"),
+    (lambda t: _nifti(t, (64, 64, 40), (0.01, 0.01, 0.01)), "voxels"),
+    (lambda t: b"", "empty"),
+])
+def test_wrong_files_are_explained(tmp_path, make, words):
+    r = _client().post("/api/mri/upload", files={"file": ("x", make(tmp_path))})
+    assert r.status_code == 422 and words in r.json()["detail"]

@@ -51,9 +51,10 @@ async function home() {
       <div><h2>What it's for</h2><p style="margin-top:.6rem">An ECG records the heart's electrical activity as a line. HeartSense finds each beat in that line, compares its shape and timing with thousands labelled by cardiologists, and shows you which ones look different.</p></div>
       <div><h2>What it can't do</h2><p style="margin-top:.6rem">It is a university-style learning project. It can't diagnose anything, it makes mistakes, and it hasn't been tested in a clinic. If you're worried about your heart, please talk to a doctor.</p></div>
     </section>
+    <section><h2>Two views of the same heart</h2><p style="margin-top:.6rem">An ECG shows how the heart's electrical signal behaves, beat by beat. An MRI scan shows its structure. Doctors often look at both: irregular rhythms such as atrial fibrillation tend to go together with an enlarged left atrium, the chamber the MRI model measures. HeartSense lets you explore each side.</p></section>
     <section class="modules">
       <article class="module"><div class="pic"><canvas data-mini aria-hidden="true"></canvas></div><div><h2>Heartbeats</h2><p>Choose a sample or bring your own ECG file. You'll see every beat sorted into one of five groups, on a strip you can play, zoom and click.</p><a href="#/analyse">Look at an ECG</a></div></article>
-      <article class="module"><div class="pic" data-mri></div><div><h2>Heart MRI</h2><p>A second model looks at MRI scans and colours in the left atrium, the chamber that collects blood returning from the lungs.</p><a href="#/mri">Look at a heart scan</a></div></article>
+      <article class="module"><div class="pic" data-mri></div><div><h2>Heart MRI</h2><p>A second model outlines the left atrium in 3D MRI scans and measures its volume. Try a sample, or upload a scan of your own.</p><a href="#/mri">Look at a heart scan</a></div></article>
     </section>
   </div>`;
   const strip = await api("/api/preview?source=sample:steady");
@@ -238,26 +239,31 @@ const kinds = () => `<div class="kinds">${ORDER.map(c => `<div class="kind">${sp
 
 /* ---------- Heart MRI ---------- */
 async function mri() {
-  main.innerHTML = `<div class="wrap page"><header><h1>Look inside a heart</h1><p class="lead">This model colours in the left atrium, the chamber that collects blood returning from the lungs. Doctors measure its size because it can change over time.</p></header><div data-body>${busy("Finding the scans…")}</div></div>`;
+  main.innerHTML = `<div class="wrap page"><header><h1>Look inside a heart</h1><p class="lead">This model outlines the left atrium, the chamber that collects blood returning from the lungs, and measures its volume. An enlarged left atrium often goes together with atrial fibrillation, a common irregular heartbeat, which is why doctors measure it.</p></header><div data-body>${busy("Finding the scans…")}</div></div>`;
   const body = $("[data-body]"), m = await api("/api/mri/scans");
   if (!m.available || !m.scans.length) { body.innerHTML = `<div class="msg"><h3>This part isn't set up yet</h3><p>${esc(m.reason ?? "No scans were found.")}</p></div>`; return; }
   body.style.cssText = "display:grid;gap:1.75rem;grid-template-columns:minmax(0,1fr)";
-  body.innerHTML = `<div class="row" role="group" aria-label="Choose a scan">${m.scans.map(s => `<button class="btn" data-scan="${s.id}">${esc(s.title)}</button>`).join("")}<span class="soft small">Anonymous scans from a public research dataset</span></div>
+  body.innerHTML = `<div class="row" role="group" aria-label="Choose a scan">${m.scans.map(s => `<button class="btn" data-scan="${s.id}">${esc(s.title)}</button>`).join("")}<label class="btn" data-up>Upload your own scan<input type="file" accept=".nii,.gz,application/gzip" hidden></label><span class="soft small">Samples are anonymous scans from a public research dataset</span></div>
+    <div data-upmsg aria-live="polite"></div>
+    <details class="small"><summary>Which scans can I upload?</summary><p>A single 3D heart MRI saved as <strong>.nii</strong> or <strong>.nii.gz</strong>, up to ${m.max_mb} MB. The model learned from one kind of heart MRI, so it works best on similar scans; other scans may give poor outlines without any warning. A DICOM series can be converted with the free tool dcm2niix. Your file stays on this computer and is deleted when HeartSense closes.</p></details>
     <section class="viewer"><div class="panes"><figure class="pane"><figcaption>Original scan</figcaption><div class="stack"><img data-l="image" alt=""></div></figure><figure class="pane"><figcaption data-cap>With the model's drawing</figcaption><div class="stack"><img data-l="image" alt=""><img data-l="mask" alt="" hidden><img data-l="truth" alt="" hidden></div></figure></div>
-    <div class="ctl"><label class="slice">Slice <input type="range" data-k aria-label="Slice"><output class="num" data-kout style="min-width:5.5rem"></output></label><label>Strength <input type="range" data-a min="10" max="100" value="75" aria-label="Overlay strength"></label><label><input type="checkbox" data-t> Expert outline</label><span class="row small" style="gap:.5rem">less sure <i class="ramp"></i> more sure</span></div></section>
+    <div class="ctl"><label class="slice">Slice <input type="range" data-k aria-label="Slice"><output class="num" data-kout style="min-width:5.5rem"></output></label><label>Strength <input type="range" data-a min="10" max="100" value="75" aria-label="Overlay strength"></label><label data-tl><input type="checkbox" data-t> Expert outline</label><span class="row small" style="gap:.5rem">less sure <i class="ramp"></i> more sure</span></div></section>
     <div data-run></div><section data-facts></section>
     <section class="twocol"><div><h2>What you're looking at</h2><p style="margin-top:.6rem">An MRI scan is a stack of thin pictures. These show the chest from the side, with the head end at the top and the front of the chest on the left. Move the slice slider to travel from one side of the body to the other. Red to yellow marks where the model thinks the left atrium is, and yellow is where it's most sure.</p></div><div><h2>How good is it?</h2><div data-how style="margin-top:.6rem"></div></div></section>`;
-  const t = state.info.mri;
-  $("[data-how]").innerHTML = t ? `<p>On ${t.cases.length} scans kept aside from training, its drawings overlapped the experts' with an average Dice score of <strong>${t.mean.dice.toFixed(2)}</strong>, where 1 is a perfect match and 0 is none. ${esc(t.note ?? "")}</p>` : `<p>No test results are saved yet.</p>`;
+  const t = state.info.mri, cv = state.info.mri_cv;
+  $("[data-how]").innerHTML = cv ? `<p>Each of the 20 expert-outlined scans was tested by a model that never saw it in training. On average, its outlines overlapped the experts' with a Dice score of <strong>${cv.dice_mean.toFixed(2)}</strong>, where 1 is a perfect match and 0 is none, and its volumes were within ${Math.round(cv.volume_error_mean * 100)}% of theirs.</p>`
+    : t ? `<p>On ${t.cases.length} scans kept aside from training, its outlines overlapped the experts' with an average Dice score of <strong>${t.mean.dice.toFixed(2)}</strong>, where 1 is a perfect match and 0 is none.</p>` : `<p>No test results are saved yet.</p>`;
   let scan, k, token = 0;
   const url = layer => `/api/mri/slice?scan=${scan.id}&k=${k}&layer=${layer}`, has = () => scan.done;
   const draw = () => {
     $$("[data-l=image]").forEach((i, n) => { i.src = url("image"); i.alt = n ? "The same slice with the segmentation on top" : `MRI slice ${k + 1}`; });
     const mask = $("[data-l=mask]"), truth = $("[data-l=truth]"); mask.hidden = !has(); if (has()) mask.src = url("mask"); mask.style.opacity = $("[data-a]").value / 100;
-    truth.hidden = !$("[data-t]").checked; if (!truth.hidden) truth.src = url("truth"); $("[data-kout]").textContent = `${k + 1} of ${scan.slices}`;
+    $("[data-tl]").style.display = scan.expert ? "" : "none"; truth.hidden = !scan.expert || !$("[data-t]").checked; if (!truth.hidden) truth.src = url("truth"); $("[data-kout]").textContent = `${k + 1} of ${scan.slices}`;
     $("[data-cap]").textContent = has() ? "With the model's drawing" : "The model hasn't drawn on this yet";
   };
-  const facts = f => `<div class="facts"><div><b class="num">${f.dice.toFixed(2)}</b>Dice score: how much the model's area and the expert's overlap</div><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>volume the model measured. The expert's drawing gives ${f.truth_ml.toFixed(0)} ml</div><div><b class="num">${f.hd95_mm == null ? "n/a" : f.hd95_mm.toFixed(0) + " mm"}</b>edge error: 95% of the outline lies within this distance of the expert's</div></div>`;
+  const facts = f => !f.found ? `<div class="msg bad"><p>The model didn't find a left atrium in this scan. It may not be a heart MRI of the kind the model learned from.</p></div>`
+    : f.dice == null ? `<div class="facts"><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>left atrium volume the model measured</div><div><b class="num">${scan.slices}</b>slices checked, in under a minute</div></div><p class="soft small" style="margin-top:.8rem">There's no expert outline for an uploaded scan, so its accuracy can't be scored. Please don't read this volume as a medical result.</p>`
+    : `<div class="facts"><div><b class="num">${f.dice.toFixed(2)}</b>Dice score: how much the model's area and the expert's overlap</div><div><b class="num">${f.volume_ml.toFixed(0)} ml</b>volume the model measured. The expert's drawing gives ${f.truth_ml.toFixed(0)} ml</div><div><b class="num">${f.hd95_mm == null ? "n/a" : f.hd95_mm.toFixed(0) + " mm"}</b>edge error: 95% of the outline lies within this distance of the expert's</div></div>`;
   const choose = id => {
     scan = m.scans.find(s => s.id === id); k = scan.middle; token++;
     $$("[data-scan]").forEach(b => { const on = b.dataset.scan === id; b.classList.toggle("main", on); b.setAttribute("aria-pressed", on); });
@@ -267,10 +273,24 @@ async function mri() {
     const run = $("[data-run]"), box = $("[data-facts]"); box.innerHTML = scan.done ? facts(scan.metrics) : ""; run.innerHTML = scan.done ? "" : `<button class="btn main big">Find the left atrium</button>`;
     if (!scan.done) $("button", run).onclick = async () => {
       const mine = token, target = scan; run.innerHTML = busy("The model is working through the scan. This can take up to a minute on a laptop…");
-      try { target.metrics = await api(`/api/mri/segment?scan=${target.id}`, { method: "POST" }); target.done = true; if (mine === token) { draw(); panel(); } } catch (e) { if (mine === token) run.innerHTML = problem(e.message); }
+      try { target.metrics = await api(`/api/mri/segment?scan=${target.id}`, { method: "POST" }); target.done = true; if (mine === token) { if (!target.expert && target.metrics.found) { k = target.metrics.best_slice; $("[data-k]").value = k; } draw(); panel(); } } catch (e) { if (mine === token) run.innerHTML = problem(e.message); }
     };
   };
-  $$("[data-scan]").forEach(b => b.onclick = () => choose(b.dataset.scan));
+  const wire = () => $$("[data-scan]").forEach(b => b.onclick = () => choose(b.dataset.scan));
+  const up = $("[data-up] input");
+  up.onchange = async () => {
+    const file = up.files[0]; up.value = ""; if (!file) return;
+    const msg = $("[data-upmsg]"); msg.innerHTML = busy("Reading your scan…");
+    const form = new FormData(); form.append("file", file);
+    try {
+      const s = await api("/api/mri/upload", { method: "POST", body: form });
+      m.scans = m.scans.filter(x => !x.id.startsWith("upload_")); m.scans.push(s);
+      $("[data-scan^=upload_]")?.remove();
+      $("[data-up]").insertAdjacentHTML("beforebegin", `<button class="btn" data-scan="${s.id}">${esc(s.title)}</button>`);
+      msg.innerHTML = ""; wire(); choose(s.id);
+    } catch (e) { msg.innerHTML = problem(e.message); }
+  };
+  wire();
   $("[data-k]").oninput = e => { k = +e.target.value; draw(); }; $("[data-a]").oninput = draw; $("[data-t]").onchange = draw;
   choose(m.scans[0].id);
 }
@@ -292,6 +312,7 @@ function about() {
     <section><h2>Where it still struggles</h2><ul class="plain"><li><strong>Blended beats.</strong> It almost never recognises them. They are very rare, so there was little to learn from.</li><li><strong>People whose beats are mostly early.</strong> It compares you with your own usual beat. In one test patient, 78% of beats were early ones, so early looked usual and most were missed.</li><li><strong>Early beats in general.</strong> About two out of three marks for this group are false alarms.</li></ul></section>` : ""}
     <section><h2>Where the answers went</h2><div class="figs" style="margin-top:1.2rem">${fig("confusion_wide_mitbih.png", "MIT-BIH test patients. Each row adds up to about 100%.")}${fig("confusion_wide_incart.png", "INCART recordings. It has only six beats of type Q, so ignore that row.")}<div style="grid-column:1/-1">${fig("five_runs.png", "Average of five training runs. The thin lines show the range between the best and worst run.")}</div></div></section>
     <section><h2>The data in pictures</h2><div class="figs" style="margin-top:1.2rem"><div style="grid-column:1/-1">${fig("class_comparison.png", "The typical beat in each group, starting at its tallest point.")}</div>${fig("twenty_N_beats.png", "Twenty beats from the normal group, each from a different recording.")}${fig("twenty_V_beats.png", "Twenty extra beats from the lower heart. The first spike usually takes longer to fall.")}${fig("class_distribution.png", "How many beats of each kind are in the data.")}${fig("waveform_characteristics.png", "Two simple measurements of each beat. Boxes cover the middle half.")}</div></section>
+    <section class="twocol"><div><h2>The heart MRI model</h2><p style="margin-top:.6rem">A 3D U-Net reads the whole stack of MRI slices at once and marks every voxel that belongs to the left atrium. Adding those voxels up gives the chamber's volume, a measurement that otherwise means tracing the outline by hand on around a hundred slices.</p></div><div><h2>Why both?</h2><p style="margin-top:.6rem">The ECG model looks at single heartbeats, not long rhythms, so it doesn't detect atrial fibrillation itself. Together, the two models show two kinds of evidence doctors weigh side by side: how the heart beats, and how it is built.</p></div></section>
     <section><h2>Limits worth knowing</h2><ul class="plain"><li>It learned from just over 80 recordings and was tested on 98 others. Other people, devices and sensor positions may give different results.</li><li>The model sees one beat and its nearest neighbours. It can't recognise longer rhythm problems such as atrial fibrillation, or a heart attack.</li><li>Noise, movement or a loose sensor can make a healthy beat look strange.</li></ul></section>
     <section><h2>Where the data comes from</h2><p style="margin-top:.6rem">ECGs: MIT-BIH Arrhythmia Database, Moody and Mark (2001), via <a href="https://physionet.org/content/mitdb/1.0.0/">PhysioNet</a>, and two more PhysioNet collections, the <a href="https://physionet.org/content/svdb/1.0.0/">Supraventricular Arrhythmia Database</a> and <a href="https://physionet.org/content/incartdb/1.0.0/">INCART</a>. All use the Open Data Commons Attribution License. Beat format: <a href="https://arxiv.org/abs/1805.00794">Kachuee et al. (2018)</a>. MRI scans: Medical Segmentation Decathlon, <a href="https://arxiv.org/abs/1902.09063">Simpson et al. (2019)</a>, CC BY-SA 4.0.</p></section></div>`;
 }

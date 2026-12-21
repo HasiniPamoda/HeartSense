@@ -190,3 +190,4 @@ footer{border-top:1px solid var(--line);padding:1.6rem max(1.25rem,calc((100% - 
   .screen .head,.screen .ctl{padding-inline:1rem}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.busy svg{animation:none;stroke-dasharray:none}}
+[data-upmsg]:empty{display:none}
