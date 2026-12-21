@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install PyTorch (CPU build, smaller and faster to download)
+        run: pip install "torch>=2.2,<2.16" --index-url https://download.pytorch.org/whl/cpu
+      - name: Install the other requirements
+        run: pip install -r requirements.txt -r requirements-mri.txt
+      - name: Run the tests
+        run: python -m pytest -q
