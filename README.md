@@ -26,7 +26,7 @@ All figures come from recordings or scans the models never saw in training.
 |---|---|---|
 | ECG | INCART, 75 recordings, 175,735 beats | 96.7% accuracy |
 | ECG | MIT-BIH, 23 recordings, 51,879 beats | 93.9% accuracy |
-| Heart MRI | 4 scans | 0.89 average Dice score |
+| Heart MRI | All 20 labelled scans, 5-fold cross-validation | 0.91 average Dice score |
 
 ECG figures are averages of five training runs. The method and full evaluation are in the [project report](docs/REPORT.md).
 
@@ -92,6 +92,7 @@ python -m heartsense.ecg.pipeline_test     # the app's whole chain, including it
 python -m heartsense.mri.data          # check sizes, spacing and labels first
 python -m heartsense.mri.train         # about 30 minutes without a GPU; --resume continues a stopped run
 python -m heartsense.mri.evaluate
+python -m heartsense.mri.crossval      # every scan tested once by a model that never saw it
 ```
 
 ## ECG files you can upload

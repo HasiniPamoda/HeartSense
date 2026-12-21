@@ -19,7 +19,7 @@ The last three rows are averages over five training runs. Always answering "norm
 
 Two lessons stand out. Testing on random beats hides failure on new patients almost completely. And what fixed the failure was not a bigger network, but more patients and showing the model each beat beside the same person's usual beat.
 
-The optional second part outlines the left atrium in MRI scans with a small 3D U-Net. It reaches an average Dice score of 0.89 on four test scans.
+The optional second part outlines the left atrium in MRI scans with a small 3D U-Net. It reaches an average Dice score of 0.89 on four test scans, and 0.91 when every labelled scan is tested in five-fold cross-validation.
 
 ## 2. Background and problem
 
@@ -316,7 +316,36 @@ Design choices: warm off-white pages with one dark element, the monitor; a typef
 
 The errors go both ways. In la_010 and la_029 the model draws the atrium 14 to 18% too large; in la_019 it misses a quarter of it. The average volumes nearly match (91 ml against 91 ml), but only because these errors cancel out. The volume for a single scan can be off by about a fifth.
 
-**Limits.** Four test scans from one hospital are too few for a firm estimate, and one scan moves the mean by several points. Working at 2 mm loses fine detail that the 1.25 mm scans contain. The app shows la_003, la_010 and la_029, which were picked before training; the weakest test scan, la_019, is not among them.
+**Cross-validation.** To get a firmer estimate than four scans allow, the 20 labelled scans were split into five groups of four. Five models were trained from scratch, each on 16 scans for 200 epochs, and each tested on the four it never saw. No epoch or setting was chosen using the held-out scans: every fold used its final weights. This took about six hours on a two-core processor.
+
+| Scan | Fold | Dice | 95% Hausdorff | Model volume | Expert volume |
+|---|---:|---:|---:|---:|---:|
+| la_003 | 5 | 0.944 | 2.2 mm | 96 ml | 96 ml |
+| la_004 | 3 | 0.904 | 4.6 mm | 124 ml | 125 ml |
+| la_005 | 5 | 0.915 | 3.8 mm | 121 ml | 125 ml |
+| la_007 | 4 | 0.917 | 3.5 mm | 108 ml | 119 ml |
+| la_009 | 1 | 0.837 | 6.0 mm | 103 ml | 101 ml |
+| la_010 | 2 | 0.898 | 3.8 mm | 93 ml | 81 ml |
+| la_011 | 2 | 0.905 | 4.6 mm | 130 ml | 125 ml |
+| la_014 | 4 | 0.900 | 6.1 mm | 125 ml | 146 ml |
+| la_016 | 5 | 0.926 | 3.9 mm | 100 ml | 103 ml |
+| la_017 | 2 | 0.920 | 3.3 mm | 77 ml | 81 ml |
+| la_018 | 1 | 0.909 | 3.5 mm | 89 ml | 86 ml |
+| la_019 | 3 | 0.856 | 7.5 mm | 95 ml | 116 ml |
+| la_020 | 5 | 0.912 | 2.9 mm | 63 ml | 69 ml |
+| la_021 | 4 | 0.915 | 3.1 mm | 89 ml | 84 ml |
+| la_022 | 3 | 0.886 | 5.3 mm | 83 ml | 72 ml |
+| la_023 | 1 | 0.910 | 5.3 mm | 87 ml | 92 ml |
+| la_024 | 1 | 0.907 | 5.6 mm | 106 ml | 100 ml |
+| la_026 | 2 | 0.908 | 4.5 mm | 128 ml | 115 ml |
+| la_029 | 4 | 0.911 | 2.8 mm | 78 ml | 70 ml |
+| la_030 | 3 | 0.930 | 2.8 mm | 97 ml | 96 ml |
+
+Average Dice **0.906** (standard deviation 0.024, range 0.84 to 0.94). Median 95% Hausdorff distance 3.9 mm. Volume was off by 7% on average and by at most 18%.
+
+This agrees with the four-scan result (0.89), so that result was not a lucky draw. The model in the app is still the one from the single split above.
+
+**Limits.** All 20 scans come from one hospital, so other scanners may give lower scores. Working at 2 mm loses fine detail that the 1.25 mm scans contain. The app shows la_003, la_010 and la_029, which were picked before training; the weakest test scan, la_019, is not among them.
 
 ## 10. Future improvements
 
