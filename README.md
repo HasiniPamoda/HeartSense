@@ -1,5 +1,11 @@
 # HeartSense
 
+[![Tests](https://github.com/HasiniPamoda/HeartSense/actions/workflows/tests.yml/badge.svg)](https://github.com/HasiniPamoda/HeartSense/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C)
+![MONAI](https://img.shields.io/badge/MONAI-1.4%2B-1F3350)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688)
+
 Explore heartbeats and heart scans with machine learning.
 
 HeartSense is a web app backed by two trained deep learning models:
@@ -27,13 +33,16 @@ The two parts are two views of the same heart. The ECG shows how its electrical 
 
 All figures come from recordings or scans the models never saw in training.
 
-| Model | Test data | Result |
-|---|---|---|
-| ECG | INCART, 75 recordings, 175,735 beats | 96.7% accuracy |
-| ECG | MIT-BIH, 23 recordings, 51,879 beats | 93.9% accuracy |
-| Heart MRI | All 20 labelled scans, 5-fold cross-validation | 0.91 average Dice score |
+| ECG test data | Abnormal beats flagged | Flags that are right | Accuracy |
+|---|---|---|---|
+| INCART, 75 recordings, 175,735 beats | 94.3% | 89.0% | 96.7% |
+| MIT-BIH, 23 recordings, 51,879 beats | 82.9% | 87.7% | 93.9% |
 
-ECG figures are averages of five training runs. The method and full evaluation are in the [project report](docs/REPORT.md).
+| Heart MRI test | Result |
+|---|---|
+| All 20 labelled scans, 5-fold cross-validation | 0.91 average Dice score |
+
+ECG figures are averages of five training runs. "Abnormal beats flagged" is sensitivity, and "Flags that are right" is precision. The method and full evaluation are in the [project report](docs/REPORT.md), and a summary of each model in the [model card](docs/MODEL_CARD.md).
 
 ![Left atrium segmentation](docs/images/mri.png)
 
